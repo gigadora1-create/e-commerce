@@ -11,6 +11,12 @@ return new class extends Migration
      */
     public function up()
     {
+        // This database can be restored from a schema/data backup where customers
+        // already exists with the current application structure.
+        if (Schema::hasTable('customers')) {
+            return;
+        }
+
         Schema::create('customers', function (Blueprint $table) {
             $table->id();
             $table->string('customer_name');
