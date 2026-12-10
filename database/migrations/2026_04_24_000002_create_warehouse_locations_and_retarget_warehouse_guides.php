@@ -89,6 +89,17 @@ return new class extends Migration
             return;
         }
 
+        // Imported historical rows can point to the old locations table. Keep the
+        // denormalized code/name snapshot and clear only the invalid FK value.
+        DB::statement(
+            "UPDATE `{$table}` AS child
+             LEFT JOIN `{$referencedTable}` AS target
+               ON child.`{$column}` = target.`{$referencedColumn}`
+             SET child.`{$column}` = NULL
+             WHERE child.`{$column}` IS NOT NULL
+               AND target.`{$referencedColumn}` IS NULL"
+        );
+
         $constraints = DB::table('information_schema.KEY_COLUMN_USAGE')
             ->where('TABLE_SCHEMA', DB::getDatabaseName())
             ->where('TABLE_NAME', $table)
