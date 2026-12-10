@@ -233,4 +233,14 @@
             </div>
         @endif
     @endif
+
+    @if(auth()->check())
+        <div class="nav-item">
+            <a class="nav-link d-flex flex-column align-items-center text-center"
+                href="{{ route('preferences.edit') }}" aria-label="Mis preferencias">
+                <i class="fas fa-sliders-h"></i>
+                <span>Mis preferencias</span>
+            </a>
+        </div>
+    @endif
 </nav>

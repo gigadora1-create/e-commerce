@@ -15,6 +15,31 @@ class AuthorizeOperationalPermission
             return $next($request);
         }
 
+        if ($user->isPrecintoAdminOnly()) {
+            $routeName = $request->route()?->getName();
+            $allowed = $routeName && (
+                str_starts_with($routeName, 'precintos.')
+                || in_array($routeName, [
+                    'logout',
+                    'two-factor.send-code',
+                    'two-factor.show-code-form',
+                    'two-factor.verify-code',
+                    'preferences.edit',
+                    'preferences.update',
+                ], true)
+            );
+
+            if (!$allowed) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Tu acceso esta restringido al modulo Precintos.',
+                    ], 403);
+                }
+
+                return redirect()->route('precintos.index');
+            }
+        }
+
         if ($user->isPrecintoRegionalOnly()) {
             $routeName = $request->route()?->getName();
             $allowed = in_array($routeName, [
@@ -29,6 +54,8 @@ class AuthorizeOperationalPermission
                 'precintos.acta.download',
                 'precintos.regional.receive',
                 'precintos.regional.receive.legacy',
+                'preferences.edit',
+                'preferences.update',
             ], true)
                 || $routeName === 'precintos.regional';
 

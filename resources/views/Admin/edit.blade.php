@@ -55,8 +55,8 @@
                         </p>
 
                         @php
-                            $warehouseCustomers = $customers->where('is_warehouse_client', true);
-                            $regularCustomers = $customers->where('is_warehouse_client', false);
+                            $warehouseCustomers = $customers->where('customer_type', \App\Models\Customer::TYPE_WAREHOUSE);
+                            $regularCustomers = $customers->where('customer_type', \App\Models\Customer::TYPE_NORMAL);
                         @endphp
 
                         <div class="row g-3">

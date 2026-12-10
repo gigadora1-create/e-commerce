@@ -146,4 +146,39 @@ class PrecintoPagesTest extends TestCase
             ->assertRedirect(route('precintos.regional'));
 
     }
+
+    public function test_precintos_admin_skips_customer_context_and_cannot_open_other_modules(): void
+    {
+        $user = User::factory()->create([
+            'two_factor_enabled' => false,
+        ]);
+        $role = Role::findOrCreate('PRECINTOS ADMIN', 'web');
+        $role->syncPermissions([
+            Permission::findOrCreate('precintos.ver', 'web'),
+            Permission::findOrCreate('precintos.administrar', 'web'),
+        ]);
+        $user->syncRoles([$role]);
+
+        $this->actingAs($user)->withSession(['two_factor_verified' => true]);
+
+        $this->get(route('precintos.index'))
+            ->assertOk();
+
+        $this->get(route('customer.context.index'))
+            ->assertRedirect(route('precintos.index'));
+
+        $this->get(route('dashboard'))
+            ->assertRedirect(route('precintos.index'));
+
+        $this->get(route('locations.index'))
+            ->assertRedirect(route('precintos.index'));
+
+        $this->actingAs($user->fresh())->withSession(['two_factor_verified' => true])
+            ->putJson(route('preferences.update'), [
+                'theme_mode' => 'dark',
+            ])
+            ->assertOk();
+
+        $this->assertSame('dark', $user->fresh()->theme_mode);
+    }
 }

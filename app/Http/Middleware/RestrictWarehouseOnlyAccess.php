@@ -27,6 +27,8 @@ class RestrictWarehouseOnlyAccess
             'two-factor.send-code',
             'two-factor.show-code-form',
             'two-factor.verify-code',
+            'preferences.edit',
+            'preferences.update',
             'customer.context.index',
             'customer.context.store',
             'customer.context.clear',

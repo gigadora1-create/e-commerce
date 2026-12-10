@@ -21,6 +21,30 @@ class RequireCustomerSelection
         }
 
         $routeName = $request->route()?->getName();
+
+        if ($request->user()->isPrecintoAdminOnly()) {
+            if ($routeName && (Str::startsWith($routeName, 'precintos.') || in_array($routeName, [
+                'logout',
+                'two-factor.send-code',
+                'two-factor.show-code-form',
+                'two-factor.verify-code',
+                'preferences.edit',
+                'preferences.update',
+            ], true))) {
+                return $next($request);
+            }
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Tu acceso esta restringido al modulo Precintos.',
+                ], 403);
+            }
+
+            return redirect()
+                ->route('precintos.index')
+                ->with('warning', 'Tu acceso esta restringido al modulo Precintos.');
+        }
+
         $allowedRoutes = [
             'login',
             'logout',

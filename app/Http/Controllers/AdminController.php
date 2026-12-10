@@ -29,7 +29,10 @@ class AdminController extends Controller
         $roles = Role::all();
         $usuario = User::findOrFail($id);
         $customers = Customer::query()
-            ->orderBy('is_warehouse_client')
+            ->whereIn('customer_type', [
+                Customer::TYPE_NORMAL,
+                Customer::TYPE_WAREHOUSE,
+            ])
             ->orderBy('name')
             ->get();
         $selectedCustomerIds = $usuario->customerAccesses()
@@ -50,7 +53,11 @@ class AdminController extends Controller
             'customer_ids' => ['nullable', 'array'],
             'customer_ids.*' => [
                 'integer',
-                Rule::exists('customers', 'customer_id'),
+                Rule::exists('customers', 'customer_id')
+                    ->where(fn ($query) => $query->whereIn('customer_type', [
+                        Customer::TYPE_NORMAL,
+                        Customer::TYPE_WAREHOUSE,
+                    ])),
             ],
         ]);
 

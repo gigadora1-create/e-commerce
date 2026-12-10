@@ -65,6 +65,24 @@ class UserPreferencesTest extends TestCase
         $this->assertSame('dark', $user->fresh()->theme_mode);
     }
 
+    public function test_restricted_module_users_can_manage_their_own_preferences(): void
+    {
+        foreach (['BODEGA', 'PROVEEDURIA_ADMIN', 'PROVEEDURIA_USUARIO', 'USUARIO CALI'] as $roleName) {
+            $user = User::factory()->create([
+                'theme_mode' => 'light',
+                'two_factor_enabled' => false,
+            ]);
+            $user->syncRoles([Role::findOrCreate($roleName, 'web')]);
+
+            $this->actingAs($user)
+                ->withSession(['two_factor_verified' => true])
+                ->putJson(route('preferences.update'), ['theme_mode' => 'dark'])
+                ->assertOk();
+
+            $this->assertSame('dark', $user->fresh()->theme_mode);
+        }
+    }
+
     public function test_legacy_regional_theme_request_is_routed_to_preferences(): void
     {
         $user = User::factory()->create([

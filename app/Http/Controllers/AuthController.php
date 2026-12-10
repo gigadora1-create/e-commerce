@@ -221,6 +221,10 @@ class AuthController extends Controller
 
     protected function redirectAfterAuthentication(Request $request)
     {
+        if ($request->user()?->isPrecintoAdminOnly()) {
+            return redirect()->route('precintos.index');
+        }
+
         if ($request->user()?->isPrecintoRegionalOnly()) {
             return redirect()->route('precintos.regional');
         }

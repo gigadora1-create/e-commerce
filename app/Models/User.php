@@ -110,6 +110,21 @@ class User extends Authenticatable
     }
 
     /**
+     * Precintos administrators are scoped to that module and do not use a
+     * customer context because their work is regional, not customer-based.
+     */
+    public function isPrecintoAdminOnly(): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return false;
+        }
+
+        return $this->getRoleNames()
+            ->map(fn (string $role): string => strtoupper((string) preg_replace('/[^A-Z0-9]+/', '_', $role)))
+            ->contains('PRECINTOS_ADMIN');
+    }
+
+    /**
      * A user with one or more Proveeduria roles must not inherit navigation
      * to unrelated modules merely because the operational roles are combined.
      */
