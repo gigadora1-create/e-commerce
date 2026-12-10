@@ -8,6 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Production may already contain this table from the original SQL import.
+        if (Schema::hasTable('sms_logs')) {
+            return;
+        }
+
         Schema::create('sms_logs', function (Blueprint $table) {
             $table->id();
             $table->string('phone_number');
