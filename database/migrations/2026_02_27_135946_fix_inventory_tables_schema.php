@@ -11,14 +11,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('inventories', function (Blueprint $table) {
-            // Check if column exists but is not primary
-            $table->bigIncrements('id')->change();
-        });
+        if (Schema::hasTable('inventories') && Schema::hasColumn('inventories', 'id')) {
+            Schema::table('inventories', function (Blueprint $table) {
+                $table->bigIncrements('id')->change();
+            });
+        }
 
-        Schema::table('item_locations', function (Blueprint $table) {
-            $table->bigIncrements('id')->change();
-        });
+        if (Schema::hasTable('item_locations') && Schema::hasColumn('item_locations', 'id')) {
+            Schema::table('item_locations', function (Blueprint $table) {
+                $table->bigIncrements('id')->change();
+            });
+        }
     }
 
     /**

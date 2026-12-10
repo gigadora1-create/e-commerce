@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
     /**
@@ -55,7 +56,7 @@ return new class extends Migration {
 
     private function createIndexIfMissing(string $table, string $index, string $columns): void
     {
-        if (!$this->indexExists($table, $index)) {
+        if (Schema::hasTable($table) && !$this->indexExists($table, $index)) {
             DB::statement("CREATE INDEX `{$index}` ON `{$table}` ({$columns})");
         }
     }
@@ -69,6 +70,10 @@ return new class extends Migration {
 
     private function indexExists(string $table, string $index): bool
     {
+        if (! Schema::hasTable($table)) {
+            return false;
+        }
+
         return DB::table('information_schema.statistics')
             ->where('table_schema', DB::getDatabaseName())
             ->where('table_name', $table)

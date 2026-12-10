@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -12,18 +12,13 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('warehouse_locations', function (Blueprint $table) {
-            try {
-                $table->dropUnique(['customer', 'code']);
-            } catch (\Throwable $e) {
-                try {
-                    $table->dropUnique('warehouse_locations_customer_code_unique');
-                } catch (\Throwable $ignored) {
-                }
-            }
+        if ($this->indexExists('warehouse_locations_customer_code_unique')) {
+            DB::statement('ALTER TABLE `warehouse_locations` DROP INDEX `warehouse_locations_customer_code_unique`');
+        }
 
-            $table->unique(['customer', 'warehouse', 'code'], 'warehouse_locations_customer_warehouse_code_unique');
-        });
+        if (!$this->indexExists('warehouse_locations_customer_warehouse_code_unique')) {
+            DB::statement('ALTER TABLE `warehouse_locations` ADD UNIQUE INDEX `warehouse_locations_customer_warehouse_code_unique` (`customer`, `warehouse`, `code`)');
+        }
     }
 
     public function down(): void
@@ -32,13 +27,21 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('warehouse_locations', function (Blueprint $table) {
-            try {
-                $table->dropUnique('warehouse_locations_customer_warehouse_code_unique');
-            } catch (\Throwable $e) {
-            }
+        if ($this->indexExists('warehouse_locations_customer_warehouse_code_unique')) {
+            DB::statement('ALTER TABLE `warehouse_locations` DROP INDEX `warehouse_locations_customer_warehouse_code_unique`');
+        }
 
-            $table->unique(['customer', 'code']);
-        });
+        if (!$this->indexExists('warehouse_locations_customer_code_unique')) {
+            DB::statement('ALTER TABLE `warehouse_locations` ADD UNIQUE INDEX `warehouse_locations_customer_code_unique` (`customer`, `code`)');
+        }
+    }
+
+    private function indexExists(string $index): bool
+    {
+        return DB::table('information_schema.statistics')
+            ->where('table_schema', DB::getDatabaseName())
+            ->where('table_name', 'warehouse_locations')
+            ->where('index_name', $index)
+            ->exists();
     }
 };

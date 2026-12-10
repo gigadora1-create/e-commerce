@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('precinto_products', function (Blueprint $table) {
+        $this->createIfMissing('precinto_products', function (Blueprint $table) {
             $table->id();
             $table->string('code', 30)->unique();
             $table->string('description');
@@ -18,7 +18,7 @@ return new class extends Migration
             $table->index('is_active');
         });
 
-        Schema::create('precinto_packages', function (Blueprint $table) {
+        $this->createIfMissing('precinto_packages', function (Blueprint $table) {
             $table->id();
             $table->foreignId('product_id')->constrained('precinto_products')->cascadeOnDelete();
             $table->string('name', 50);
@@ -30,7 +30,7 @@ return new class extends Migration
             $table->index('name');
         });
 
-        Schema::create('precinto_vehicles', function (Blueprint $table) {
+        $this->createIfMissing('precinto_vehicles', function (Blueprint $table) {
             $table->id();
             $table->string('plate', 20)->unique();
             $table->string('driver')->nullable();
@@ -54,7 +54,7 @@ return new class extends Migration
                 ->nullOnDelete();
         });
 
-        Schema::create('precinto_requesters', function (Blueprint $table) {
+        $this->createIfMissing('precinto_requesters', function (Blueprint $table) {
             $table->id();
             $table->string('name', 150)->unique();
             $table->integer('city_id')->nullable();
@@ -67,7 +67,7 @@ return new class extends Migration
                 ->nullOnDelete();
         });
 
-        Schema::create('precintos', function (Blueprint $table) {
+        $this->createIfMissing('precintos', function (Blueprint $table) {
             $table->id();
             $table->foreignId('product_id')->constrained('precinto_products')->restrictOnDelete();
             $table->foreignId('package_id')->nullable()->constrained('precinto_packages')->nullOnDelete();
@@ -89,7 +89,7 @@ return new class extends Migration
                 ->nullOnDelete();
         });
 
-        Schema::create('precinto_purchases', function (Blueprint $table) {
+        $this->createIfMissing('precinto_purchases', function (Blueprint $table) {
             $table->id();
             $table->foreignId('product_id')->constrained('precinto_products')->restrictOnDelete();
             $table->integer('city_id');
@@ -113,7 +113,7 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        Schema::create('precinto_movements', function (Blueprint $table) {
+        $this->createIfMissing('precinto_movements', function (Blueprint $table) {
             $table->id();
             $table->date('date');
             $table->foreignId('precinto_id')->unique()->constrained('precintos')->restrictOnDelete();
@@ -165,7 +165,7 @@ return new class extends Migration
                 ->nullOnDelete();
         });
 
-        Schema::create('precinto_counts', function (Blueprint $table) {
+        $this->createIfMissing('precinto_counts', function (Blueprint $table) {
             $table->id();
             $table->foreignId('product_id')->constrained('precinto_products')->restrictOnDelete();
             $table->integer('city_id');
@@ -183,7 +183,7 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        Schema::create('precinto_imports', function (Blueprint $table) {
+        $this->createIfMissing('precinto_imports', function (Blueprint $table) {
             $table->id();
             $table->string('type', 30)->default('EXCEL');
             $table->string('file');
@@ -210,7 +210,7 @@ return new class extends Migration
             $table->index('created_at');
         });
 
-        Schema::create('precinto_import_errors', function (Blueprint $table) {
+        $this->createIfMissing('precinto_import_errors', function (Blueprint $table) {
             $table->id();
             $table->foreignId('import_id')->constrained('precinto_imports')->cascadeOnDelete();
             $table->string('sheet', 100)->nullable();
@@ -237,5 +237,12 @@ return new class extends Migration
         Schema::dropIfExists('precinto_vehicles');
         Schema::dropIfExists('precinto_packages');
         Schema::dropIfExists('precinto_products');
+    }
+
+    private function createIfMissing(string $tableName, \Closure $definition): void
+    {
+        if (! Schema::hasTable($tableName)) {
+            Schema::create($tableName, $definition);
+        }
     }
 };

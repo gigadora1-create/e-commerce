@@ -8,8 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (! Schema::hasTable('precinto_movements')) {
+            return;
+        }
+
         Schema::table('precinto_movements', function (Blueprint $table) {
-            $table->string('source_hash', 64)->nullable()->unique('uq_precinto_movements_source_hash')->after('source_notes');
+            if (! Schema::hasColumn('precinto_movements', 'source_hash')) {
+                $table->string('source_hash', 64)->nullable()->unique('uq_precinto_movements_source_hash')->after('source_notes');
+            }
         });
     }
 

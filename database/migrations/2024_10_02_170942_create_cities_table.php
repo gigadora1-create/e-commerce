@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (! Schema::hasTable('cities') || Schema::hasColumn('cities', 'city_store')) {
+            return;
+        }
+
         Schema::table('cities', function (Blueprint $table) {
             $table->string('city_store')->after('city_name')->unique();
         });

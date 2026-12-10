@@ -31,16 +31,6 @@ return new class extends Migration
                 $table->index(['customer', 'warehouse']);
                 $table->index(['customer', 'current_location_id']);
             });
-        } else {
-            Schema::table('warehouse_guides', function (Blueprint $table) {
-                $table->unique(['customer', 'guide']);
-                $table->index(['customer', 'status']);
-                $table->index(['customer', 'warehouse']);
-                $table->index(['customer', 'current_location_id']);
-                $table->index('entry_at');
-                $table->index('exit_at');
-                $table->foreign('current_location_id')->references('location_id')->on('locations')->nullOnDelete();
-            });
         }
 
         if (!Schema::hasTable('warehouse_guide_movements')) {
