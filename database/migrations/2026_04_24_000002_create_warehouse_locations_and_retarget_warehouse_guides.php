@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -26,48 +27,12 @@ return new class extends Migration
         }
 
         if (Schema::hasTable('warehouse_guides')) {
-            Schema::table('warehouse_guides', function (Blueprint $table) {
-                try {
-                    $table->dropForeign(['current_location_id']);
-                } catch (\Throwable $e) {
-                    // Foreign key may already be absent on partially migrated installs.
-                }
-            });
-
-            Schema::table('warehouse_guides', function (Blueprint $table) {
-                $table->foreign('current_location_id')
-                    ->references('location_id')
-                    ->on('warehouse_locations')
-                    ->nullOnDelete();
-            });
+            $this->retargetForeignKey('warehouse_guides', 'current_location_id', 'warehouse_locations', 'location_id');
         }
 
         if (Schema::hasTable('warehouse_guide_movements')) {
-            Schema::table('warehouse_guide_movements', function (Blueprint $table) {
-                try {
-                    $table->dropForeign(['from_location_id']);
-                } catch (\Throwable $e) {
-                    // Ignored on fresh/partially modified databases.
-                }
-
-                try {
-                    $table->dropForeign(['to_location_id']);
-                } catch (\Throwable $e) {
-                    // Ignored on fresh/partially modified databases.
-                }
-            });
-
-            Schema::table('warehouse_guide_movements', function (Blueprint $table) {
-                $table->foreign('from_location_id')
-                    ->references('location_id')
-                    ->on('warehouse_locations')
-                    ->nullOnDelete();
-
-                $table->foreign('to_location_id')
-                    ->references('location_id')
-                    ->on('warehouse_locations')
-                    ->nullOnDelete();
-            });
+            $this->retargetForeignKey('warehouse_guide_movements', 'from_location_id', 'warehouse_locations', 'location_id');
+            $this->retargetForeignKey('warehouse_guide_movements', 'to_location_id', 'warehouse_locations', 'location_id');
         }
     }
 
@@ -116,5 +81,51 @@ return new class extends Migration
         }
 
         Schema::dropIfExists('warehouse_locations');
+    }
+
+    private function retargetForeignKey(string $table, string $column, string $referencedTable, string $referencedColumn): void
+    {
+        if (! Schema::hasTable($table) || ! Schema::hasColumn($table, $column)) {
+            return;
+        }
+
+        $constraints = DB::table('information_schema.KEY_COLUMN_USAGE')
+            ->where('TABLE_SCHEMA', DB::getDatabaseName())
+            ->where('TABLE_NAME', $table)
+            ->where('COLUMN_NAME', $column)
+            ->whereNotNull('REFERENCED_TABLE_NAME')
+            ->pluck('CONSTRAINT_NAME')
+            ->unique();
+
+        foreach ($constraints as $constraint) {
+            $isTarget = DB::table('information_schema.KEY_COLUMN_USAGE')
+                ->where('TABLE_SCHEMA', DB::getDatabaseName())
+                ->where('TABLE_NAME', $table)
+                ->where('CONSTRAINT_NAME', $constraint)
+                ->where('REFERENCED_TABLE_NAME', $referencedTable)
+                ->where('REFERENCED_COLUMN_NAME', $referencedColumn)
+                ->exists();
+
+            if (! $isTarget) {
+                DB::statement("ALTER TABLE `{$table}` DROP FOREIGN KEY `{$constraint}`");
+            }
+        }
+
+        $targetExists = DB::table('information_schema.KEY_COLUMN_USAGE')
+            ->where('TABLE_SCHEMA', DB::getDatabaseName())
+            ->where('TABLE_NAME', $table)
+            ->where('COLUMN_NAME', $column)
+            ->where('REFERENCED_TABLE_NAME', $referencedTable)
+            ->where('REFERENCED_COLUMN_NAME', $referencedColumn)
+            ->exists();
+
+        if (! $targetExists) {
+            Schema::table($table, function (Blueprint $blueprint) use ($column, $referencedTable, $referencedColumn): void {
+                $blueprint->foreign($column)
+                    ->references($referencedColumn)
+                    ->on($referencedTable)
+                    ->nullOnDelete();
+            });
+        }
     }
 };
