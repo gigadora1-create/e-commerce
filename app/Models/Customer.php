@@ -12,7 +12,11 @@ class Customer extends Model
     protected $table = 'customers';
     protected $primaryKey = 'customer_id';
     public $incrementing = true;
-    protected $fillable = ['name', 'email', 'phone', 'address', 'is_warehouse_client'];
+    public const TYPE_NORMAL = 'NORMAL';
+    public const TYPE_WAREHOUSE = 'BODEGAJE';
+    public const TYPE_NOT_APPLICABLE = 'NO_APLICA';
+
+    protected $fillable = ['name', 'email', 'phone', 'address', 'is_warehouse_client', 'customer_type'];
 
     protected $casts = [
         'is_warehouse_client' => 'boolean',

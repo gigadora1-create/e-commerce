@@ -221,6 +221,10 @@ class AuthController extends Controller
 
     protected function redirectAfterAuthentication(Request $request)
     {
+        if ($request->user()?->isPrecintoRegionalOnly()) {
+            return redirect()->route('precintos.regional');
+        }
+
         if ($request->user() && method_exists($request->user(), 'isSupplyAdminOnly') && $request->user()->isSupplyAdminOnly()) {
             return redirect()->route('supplies.index');
         }

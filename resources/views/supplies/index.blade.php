@@ -100,6 +100,12 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a class="nav-link {{ $activeTab === 'control' ? 'active' : '' }}"
+                    href="{{ route('supplies.index', array_merge(request()->query(), ['tab' => 'control'])) }}">
+                    <i class="fas fa-chart-pie me-1"></i> Control de inventario
+                </a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link {{ $activeTab === 'clients' ? 'active' : '' }}"
                     href="{{ route('supplies.index', array_merge(request()->query(), ['tab' => 'clients'])) }}">
                     <i class="fas fa-address-book me-1"></i> Clientes
@@ -156,12 +162,29 @@
                                                         PDF
                                                     </a>
                                                 @endif
+                                                @if (auth()->user()->isSuperAdmin() && in_array($supplyRequest->status, [
+                                                    \App\Models\SupplyRequest::STATUS_REQUESTED,
+                                                    \App\Models\SupplyRequest::STATUS_PARTIAL,
+                                                    \App\Models\SupplyRequest::STATUS_COMPLETE,
+                                                ], true))
+                                                    <form method="POST" action="{{ route('supplies.requests.destroy', $supplyRequest) }}"
+                                                        data-swal-confirm>
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button class="btn btn-sm btn-outline-danger" type="submit"
+                                                            data-swal-title="Eliminar solicitud de compra?"
+                                                            data-swal-text="Se eliminaran la solicitud, sus items, movimientos de ingreso y registros relacionados. Esta accion no se puede deshacer."
+                                                            data-swal-confirm-button="Eliminar">
+                                                            Eliminar
+                                                        </button>
+                                                    </form>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6" class="supplies-empty-state">
+                        <td colspan="6" class="supplies-empty-state">
                                             <i class="fas fa-file-circle-plus d-block"></i>
                                             No hay solicitudes registradas
                                         </td>
@@ -189,9 +212,10 @@
                                 <tr>
                                     <th>ID</th>
                                     <th>Producto</th>
+                                    <th>Semaforo de stock</th>
                                     <th>Descripcion</th>
                                     <th>Stock fisico</th>
-                                    <th>Reservado</th>
+                                    <th>En alistamiento</th>
                                     <th>Disponible</th>
                                     <th>Minimo / Medio</th>
                                     <th>Estado</th>
@@ -200,9 +224,23 @@
                             </thead>
                             <tbody>
                                 @forelse ($products as $product)
+                                    @php
+                                        $availableStock = (int) $product->available_stock;
+                                        $stockLevel = $availableStock <= 0
+                                            ? ['key' => 'critical', 'label' => 'Sin stock']
+                                            : ($availableStock <= (int) $product->medium_stock
+                                                ? ['key' => 'warning', 'label' => 'Stock bajo']
+                                                : ['key' => 'good', 'label' => 'Stock disponible']);
+                                    @endphp
                                     <tr>
-                                        <td class="fw-semibold">{{ $product->catalog_number }}</td>
+                                        <td class="fw-semibold">{{ $product->id }}</td>
                                         <td>{{ $product->name }}</td>
+                                        <td>
+                                            <span class="supplies-traffic-light">
+                                                <span class="supplies-light-dot {{ $stockLevel['key'] === 'good' ? 'is-good' : ($stockLevel['key'] === 'warning' ? 'is-warning' : 'is-critical') }}"></span>
+                                                {{ $stockLevel['label'] }}
+                                            </span>
+                                        </td>
                                         <td>{{ $product->description ?: 'Sin descripcion' }}</td>
                                         <td>{{ $product->stock_on_hand }}</td>
                                         <td>{{ $product->reserved_stock }}</td>
@@ -237,7 +275,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="9" class="supplies-empty-state">
+                                        <td colspan="10" class="supplies-empty-state">
                                             <i class="fas fa-box-open d-block"></i>
                                             No hay productos en el catalogo
                                         </td>
@@ -251,6 +289,8 @@
             </div>
         @elseif ($activeTab === 'analytics')
             @include('supplies.partials.analytics-tab')
+        @elseif ($activeTab === 'control')
+            @include('supplies.partials.inventory-control-tab')
         @else
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
@@ -1213,12 +1253,19 @@
             }
 
             if ($('#suppliesProductsTable tbody tr').length > 0 && !$('#suppliesProductsTable tbody tr td[colspan]').length) {
-                $('#suppliesProductsTable').DataTable($.extend({}, DT_COMMON, { pageLength: 25 }));
+                $('#suppliesProductsTable').DataTable($.extend({}, DT_COMMON, { pageLength: 10 }));
             }
 
             if ($('#suppliesClientsTable tbody tr').length > 0 && !$('#suppliesClientsTable tbody tr td[colspan]').length) {
                 $('#suppliesClientsTable').DataTable($.extend({}, DT_COMMON, { pageLength: 10 }));
             }
+
+            ['#inventoryControlProductsTable', '#inventoryControlClientsTable', '#inventoryControlUsersTable', '#inventoryControlMovementsTable'].forEach((selector) => {
+                const table = $(selector);
+                if (table.length && !table.find('tbody tr td[colspan]').length) {
+                    table.DataTable($.extend({}, DT_COMMON, { pageLength: 10 }));
+                }
+            });
 
             $('.supplies-shell [aria-role]').removeAttr('aria-role');
 

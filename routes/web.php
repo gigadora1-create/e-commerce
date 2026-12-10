@@ -29,6 +29,8 @@ use App\Http\Controllers\SupplyClientController;
 use App\Http\Controllers\SupplyPurchaseRecipientController;
 use App\Http\Controllers\UserPreferenceController;
 use App\Http\Controllers\SupplyNotificationController;
+use App\Http\Controllers\PrecintoController;
+use App\Http\Controllers\PrecintoVehicleController;
 
 Route::redirect('/', '/login');
 Route::get('/favicon.ico', static fn () => response()->noContent());
@@ -78,6 +80,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/analytics/export', [SupplyController::class, 'analyticsExport'])
             ->middleware('can:supplies.admin')
             ->name('analytics.export');
+        Route::get('/inventory-control/export', [SupplyController::class, 'inventoryControlExport'])
+            ->middleware('can:supplies.admin')
+            ->name('inventory-control.export');
         Route::post('/products', [SupplyController::class, 'storeProduct'])
             ->middleware('can:supplies.admin')
             ->name('products.store');
@@ -123,6 +128,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/requests', [SupplyController::class, 'storeRequest'])
             ->middleware('can:supplies.admin')
             ->name('requests.store');
+        Route::delete('/requests/{supplyRequest}', [SupplyController::class, 'destroyRequest'])
+            ->middleware('super.admin')
+            ->name('requests.destroy');
         Route::get('/requests/{supplyRequest}', [SupplyController::class, 'show'])
             ->middleware('can:supplies.admin')
             ->name('show');
@@ -217,7 +225,6 @@ Route::post('/inventories/reset-skyone', [InventoryController::class, 'resetSkyo
     ->name('inventories.reset-skyone');
 Route::put('/inventories/{inventory}', [InventoryController::class, 'update'])->name('inventories.update');
 Route::delete('/inventories/{inventory}', [InventoryController::class, 'destroy'])->name('inventories.destroy');
-Route::post('/customers', [InventoryController::class, 'storeCustomer'])->name('customers.store');
 Route::get('/inventories/{inventory}/edit', [InventoryController::class, 'edit'])->name('inventories.edit');
 Route::get('/inventory-outputs', [InventoryOutputController::class, 'index'])->name('inventory-outputs.index');
 Route::get('/inventory-outputs/create', [InventoryOutputController::class, 'create'])->name('inventory-outputs.create');
@@ -398,6 +405,119 @@ Route::post('/inventory-outputs/release-retention', [InventoryOutputController::
 Route::post('/barcode/get-locations-by-item-and-warehouse', [BarcodeInventoryController::class, 'getLocationsByItemAndWarehouse'])->name('barcode.getLocationsByItemAndWarehouse');
     Route::get('/barcode', [BarcodeInventoryController::class, 'index'])->name('barcode.index');
     Route::post('/barcode/search-by-barcode', [BarcodeInventoryController::class, 'searchByBarcode'])->name('barcode.searchByBarcode');
+
+/*
+|--------------------------------------------------------------------------
+| Precintos de seguridad (serial unico por producto)
+|--------------------------------------------------------------------------
+| Cada precinto es un serial unico. El stock se calcula con compras,
+| traslados recibidos, entregas y traslados enviados. Las regionales se
+| reutilizan desde cities y los clientes desde customers.
+*/
+Route::prefix('precintos')->name('precintos.')->middleware('auth')->group(function () {
+    Route::get('/', [PrecintoController::class, 'index'])
+        ->middleware('can:precintos.ver')
+        ->name('index');
+
+    Route::get('/movimientos', [PrecintoController::class, 'movements'])
+        ->middleware('can:precintos.ver')
+        ->name('movements');
+
+    Route::get('/custodia', [PrecintoController::class, 'custody'])
+        ->middleware('can:precintos.ver')
+        ->name('custody');
+
+    Route::get('/custodia/manual', [PrecintoController::class, 'downloadCustodyManual'])
+        ->middleware('can:precintos.ver')
+        ->name('custody.manual');
+
+    Route::get('/custodia/exportar', [PrecintoController::class, 'custodyExport'])
+        ->middleware('can:precintos.ver')
+        ->name('custody.export');
+
+    Route::post('/custodia/danos', [PrecintoController::class, 'reportDamage'])
+        ->middleware('can:precintos.administrar')
+        ->name('custody.damage');
+
+    Route::get('/compras', [PrecintoController::class, 'purchases'])
+        ->middleware('can:precintos.ver')
+        ->name('purchases');
+
+    Route::post('/compras/qr', [PrecintoController::class, 'downloadPurchaseQr'])
+        ->middleware('can:precintos.registrar')
+        ->name('purchases.qr');
+
+    Route::get('/vehiculos', [PrecintoVehicleController::class, 'index'])
+        ->middleware('can:precintos.administrar')
+        ->name('vehicles');
+
+    Route::get('/vehiculos/plantilla', [PrecintoVehicleController::class, 'template'])
+        ->middleware('can:precintos.administrar')
+        ->name('vehicles.template');
+
+    Route::post('/vehiculos/importar', [PrecintoVehicleController::class, 'import'])
+        ->middleware('can:precintos.administrar')
+        ->name('vehicles.import');
+
+    Route::post('/vehiculos', [PrecintoVehicleController::class, 'store'])
+        ->middleware('can:precintos.administrar')
+        ->name('vehicles.store');
+
+    Route::put('/vehiculos/{vehicle}', [PrecintoVehicleController::class, 'update'])
+        ->middleware('can:precintos.administrar')
+        ->name('vehicles.update');
+
+    Route::delete('/vehiculos/{vehicle}', [PrecintoVehicleController::class, 'destroy'])
+        ->middleware('can:precintos.administrar')
+        ->name('vehicles.destroy');
+
+    Route::get('/compras/crear', [PrecintoController::class, 'createPurchase'])
+        ->middleware('can:precintos.registrar')
+        ->name('purchases.create');
+
+    Route::post('/compras', [PrecintoController::class, 'storePurchase'])
+        ->middleware('can:precintos.registrar')
+        ->name('purchases.store');
+
+    Route::post('/compras/{purchase}/cerrar', [PrecintoController::class, 'closePurchase'])
+        ->middleware('can:precintos.registrar')
+        ->name('purchases.close');
+
+    Route::get('/salidas/crear', [PrecintoController::class, 'createExit'])
+        ->middleware('can:precintos.registrar')
+        ->name('exits.create');
+
+    Route::post('/salidas', [PrecintoController::class, 'storeExit'])
+        ->name('exits.store');
+
+    Route::post('/custodia/trasladar', [PrecintoController::class, 'transferGroup'])
+        ->middleware('can:precintos.salida_regional')
+        ->name('custody.transfer');
+
+    Route::post('/soportes', [PrecintoController::class, 'support'])
+        ->name('support');
+
+    Route::get('/actas/{movement}/download', [PrecintoController::class, 'downloadActa'])
+        ->name('acta.download');
+
+    Route::post('/regionales/recibir', [PrecintoController::class, 'receiveRegional'])
+        ->name('regional.receive');
+
+    // Compatibilidad con la version anterior del modal regional.
+    Route::put('/regionales', [PrecintoController::class, 'legacyRegionalPut'])
+        ->name('regional.receive.legacy');
+
+    Route::get('/movimientos/{movement}/soporte', [PrecintoController::class, 'downloadSupport'])
+        ->middleware('can:precintos.ver')
+        ->name('support.download');
+
+    Route::get('/regionales', [PrecintoController::class, 'regional'])
+        ->name('regional');
+
+    Route::get('/grupos/{group}/precintos', [PrecintoController::class, 'groupSeals'])
+        ->name('groups.seals');
+
+});
     Route::post('/barcode/search-by-sku-or-barcode', [BarcodeInventoryController::class, 'searchBySkuOrBarcode'])->name('barcode.searchBySkuOrBarcode');
     Route::post('/barcode/get-locations-by-item-and-warehouse', [BarcodeInventoryController::class, 'getLocationsByItemAndWarehouse'])->name('barcode.getLocationsByItemAndWarehouse');
     Route::post('/barcode/get-locations-with-stock', [BarcodeInventoryController::class, 'getLocationsWithStock'])->name('barcode.getLocationsWithStock');

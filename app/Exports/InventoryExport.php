@@ -71,11 +71,11 @@ class InventoryExport implements
                 'it.item_id',
                 'i.warehouse',
                 'i.customer',
-                'i.entry_date',
                 DB::raw('COALESCE(l.code, i.localizacion, "") as location_code'),
                 'l.name as location_name',
                 'l.location_id',
                 'il.max_capacity',
+                DB::raw('MIN(i.entry_date) as entry_date'),
                 DB::raw('SUM(CASE WHEN i.status IN ("INGRESO", "SALIDA") THEN i.quantity ELSE 0 END) as original_entries'),
                 DB::raw('COALESCE(os.total_returns, 0) as total_returns'),
                 DB::raw('SUM(CASE WHEN i.status = "RETENCION" THEN i.quantity ELSE 0 END) as total_retention'),
@@ -131,7 +131,7 @@ class InventoryExport implements
         }
 
         $inventories = $query->groupBy(
-                'it.item_id', 'it.sku', 'it.name', 'i.warehouse', 'i.customer', 'i.entry_date',
+                'it.item_id', 'it.sku', 'it.name', 'i.warehouse', 'i.customer',
                 'location_code', 'l.name', 'l.location_id', 'il.max_capacity',
                 'os.total_returns', 'os.total_outputs', 'os.last_output_modified'
             )

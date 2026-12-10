@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\SupplyClientConsumptionExport;
+use App\Exports\SupplyInventoryControlExport;
 use App\Exports\SupplyProductTemplateExport;
 use App\Imports\SupplyProductsImport;
 use App\Models\SupplyClient;
@@ -35,7 +36,7 @@ class SupplyController extends Controller
     {
         $activeTab = $request->string('tab', 'requests')->toString();
 
-        if (!in_array($activeTab, ['requests', 'products', 'analytics', 'clients'], true)) {
+        if (!in_array($activeTab, ['requests', 'products', 'analytics', 'control', 'clients'], true)) {
             $activeTab = 'requests';
         }
 
@@ -89,6 +90,8 @@ class SupplyController extends Controller
         $stats = $this->getRequestStats();
         $analyticsFilters = $activeTab === 'analytics' ? $this->resolveAnalyticsFilters($request) : [];
         $analytics = $activeTab === 'analytics' ? $this->buildClientAnalytics($analyticsFilters) : [];
+        $controlFilters = $activeTab === 'control' ? $this->resolveControlFilters($request) : [];
+        $inventoryControl = $activeTab === 'control' ? $this->buildInventoryControl($controlFilters) : [];
 
         return view('supplies.index', compact(
             'activeTab',
@@ -100,7 +103,9 @@ class SupplyController extends Controller
             'catalogProductOptions',
             'stats',
             'analyticsFilters',
-            'analytics'
+            'analytics',
+            'controlFilters',
+            'inventoryControl'
         ));
     }
 
@@ -320,6 +325,22 @@ class SupplyController extends Controller
             );
     }
 
+    public function destroyRequest(SupplyRequest $supplyRequest)
+    {
+        $this->authorize('deleteRequest', $supplyRequest);
+        $requestNumber = $supplyRequest->request_number;
+
+        try {
+            $this->supplyService->deleteRequest($supplyRequest);
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return redirect()
+            ->route('supplies.index', ['tab' => 'requests'])
+            ->with('success', "Solicitud {$requestNumber} y sus registros relacionados fueron eliminados correctamente.");
+    }
+
     public function auditRequest(Request $request, SupplyRequest $supplyRequest)
     {
         $this->authorize('auditRequest', $supplyRequest);
@@ -393,6 +414,17 @@ class SupplyController extends Controller
         );
     }
 
+    public function inventoryControlExport(Request $request)
+    {
+        $filters = $this->resolveControlFilters($request);
+        $control = $this->buildInventoryControl($filters);
+
+        return Excel::download(
+            new SupplyInventoryControlExport($control),
+            'control_inventario_proveeduria_' . now()->format('Ymd_His') . '.xlsx'
+        );
+    }
+
     private function getRequestStats(): array
     {
         return [
@@ -439,6 +471,118 @@ class SupplyController extends Controller
             'from_input' => $from->format('Y-m-d'),
             'to_input' => $to->format('Y-m-d'),
             'range_label' => $from->format('d/m/Y') . ' - ' . $to->format('d/m/Y'),
+        ];
+    }
+
+    private function resolveControlFilters(Request $request): array
+    {
+        $from = $request->filled('control_from')
+            ? Carbon::parse((string) $request->input('control_from'))->startOfDay()
+            : now()->subMonths(3)->startOfDay();
+        $to = $request->filled('control_to')
+            ? Carbon::parse((string) $request->input('control_to'))->endOfDay()
+            : now()->endOfDay();
+
+        if ($from->gt($to)) {
+            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+        }
+
+        $selectedClient = $request->filled('control_client_id')
+            ? SupplyClient::query()->find((int) $request->input('control_client_id'))
+            : null;
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'from_input' => $from->format('Y-m-d'),
+            'to_input' => $to->format('Y-m-d'),
+            'product_id' => $request->filled('control_product_id') ? (int) $request->input('control_product_id') : null,
+            'client_id' => $selectedClient?->id,
+            'client_name' => $selectedClient?->name,
+            'movement_type' => (string) $request->input('control_movement_type', ''),
+            'status' => (string) $request->input('control_status', ''),
+        ];
+    }
+
+    private function buildInventoryControl(array $filters): array
+    {
+        $movements = \App\Models\SupplyStockMovement::query()
+            ->with(['product:id,catalog_number,name', 'user:id,name'])
+            ->whereBetween('created_at', [$filters['from'], $filters['to']])
+            ->when($filters['product_id'], fn ($query, $id) => $query->where('supply_product_id', $id))
+            ->orderByDesc('created_at')
+            ->get();
+
+        $purchaseIds = $movements->where('reference_type', SupplyRequest::class)->pluck('reference_id')->filter()->unique();
+        $issueIds = $movements->where('reference_type', SupplyIssueRequest::class)->pluck('reference_id')->filter()->unique();
+        $purchases = SupplyRequest::with('client:id,name')->whereIn('id', $purchaseIds)->get()->keyBy('id');
+        $issues = SupplyIssueRequest::with('client:id,name')->whereIn('id', $issueIds)->get()->keyBy('id');
+
+        $rows = $movements->map(function ($movement) use ($purchases, $issues) {
+            $reference = $movement->reference_type === SupplyRequest::class
+                ? $purchases->get($movement->reference_id)
+                : $issues->get($movement->reference_id);
+            $isPurchase = $movement->reference_type === SupplyRequest::class;
+
+            return [
+                'movement_at' => optional($movement->created_at)->format('Y-m-d H:i'),
+                'movement_type' => $movement->movement_type,
+                'movement_type_label' => $isPurchase ? 'Ingreso' : ($movement->quantity < 0 ? 'Salida' : 'Ajuste'),
+                'catalog_number' => $movement->product?->catalog_number,
+                'product_name' => $movement->product?->name ?? 'Sin producto',
+                'client_name' => $reference?->client?->name ?? 'Sin cliente',
+                'request_number' => $reference?->request_number ?? '-',
+                'status_code' => $reference?->status ?? $movement->movement_type,
+                'status' => $reference?->status_label ?? ($movement->movement_type ?: 'Sin estado'),
+                'quantity' => (int) $movement->quantity,
+                'stock_on_hand_after' => (int) $movement->stock_on_hand_after,
+                'reserved_stock_after' => (int) $movement->reserved_stock_after,
+                'user_name' => $movement->user?->name ?? 'Sistema',
+                'notes' => $movement->notes,
+            ];
+        })->filter(function (array $row) use ($filters) {
+            return (!$filters['client_id'] || $row['client_name'] === $filters['client_name'])
+                && (!$filters['movement_type'] || $row['movement_type'] === $filters['movement_type'])
+                && (!$filters['status'] || $row['status_code'] === $filters['status']);
+        })->values();
+
+        $products = SupplyProduct::query()
+            ->when($filters['product_id'], fn ($query, $id) => $query->whereKey($id))
+            ->orderBy('catalog_number')->get()
+            ->map(fn (SupplyProduct $product) => [
+                'catalog_number' => $product->catalog_number,
+                'name' => $product->name,
+                'stock_on_hand' => (int) $product->stock_on_hand,
+                'reserved_stock' => (int) $product->reserved_stock,
+                'available_stock' => $product->available_stock,
+                'entries' => (int) $rows->where('catalog_number', $product->catalog_number)->where('quantity', '>', 0)->sum('quantity'),
+                'exits' => abs((int) $rows->where('catalog_number', $product->catalog_number)->where('quantity', '<', 0)->sum('quantity')),
+            ])->values();
+
+        $outgoingRows = $rows->where('quantity', '<', 0);
+        $clients = $outgoingRows->groupBy('client_name')->map(fn ($group, $name) => [
+            'client_name' => $name,
+            'exits' => abs((int) $group->sum('quantity')),
+            'movements' => $group->count(),
+        ])->sortByDesc('exits')->values();
+        $users = $outgoingRows->groupBy('user_name')->map(fn ($group, $name) => [
+            'user_name' => $name,
+            'exits' => abs((int) $group->sum('quantity')),
+            'movements' => $group->count(),
+        ])->sortByDesc('exits')->values();
+
+        return [
+            'products' => $products,
+            'movements' => $rows,
+            'clients' => $clients,
+            'users' => $users,
+            'summary' => [
+                'products' => $products->count(),
+                'entries' => (int) $rows->where('quantity', '>', 0)->sum('quantity'),
+                'exits' => abs((int) $rows->where('quantity', '<', 0)->sum('quantity')),
+                'available' => (int) $products->sum('available_stock'),
+                'reserved' => (int) $products->sum('reserved_stock'),
+            ],
         ];
     }
 

@@ -79,7 +79,7 @@
 
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body">
-                <div class="supplies-section-title"><i class="fas fa-layer-group"></i> Detalle reservado</div>
+                <div class="supplies-section-title"><i class="fas fa-layer-group"></i> Detalle en alistamiento</div>
                 <div class="table-responsive">
                     <table class="table align-middle">
                         <thead>
@@ -87,7 +87,7 @@
                                 <th>ID</th>
                                 <th>Producto</th>
                                 <th>Solicitado</th>
-                                <th>Reservado</th>
+                                <th>En alistamiento</th>
                                 <th>{{ $issueRequest->status === \App\Models\SupplyIssueRequest::STATUS_PREPARING ? 'A entregar' : 'Alistado para entregar' }}</th>
                                 @if ($isAdmin)
                                     <th>Stock al solicitar</th>
@@ -131,7 +131,7 @@
                                         <thead>
                                             <tr>
                                                 <th>Producto</th>
-                                                <th>Reservado</th>
+                                                <th>En alistamiento</th>
                                                 <th style="width: 180px;">Cantidad a entregar</th>
                                             </tr>
                                         </thead>
@@ -202,7 +202,7 @@
                         @endif
                     </div>
                     <div class="text-muted small mt-3">
-                        El stock queda reservado desde la creacion. Al finalizar el alistamiento se fijan las cantidades y se habilita el PDF; al confirmar la recogida se descuenta el inventario. Sin soporte firmado, la solicitud permanece pendiente de cierre.
+                        El stock pasa a alistamiento desde la creacion. Al finalizar el alistamiento se fijan las cantidades y se habilita el PDF; al confirmar la recogida se descuenta el inventario. Sin soporte firmado, la solicitud permanece pendiente de cierre.
                     </div>
                 </div>
             </div>

@@ -101,6 +101,14 @@ class User extends Authenticatable
             && $this->hasOnlySupplyRoles();
     }
 
+    public function isPrecintoRegionalOnly(): bool
+    {
+        return !$this->isSuperAdmin()
+            && $this->can('precintos.salida_regional')
+            && !$this->can('precintos.registrar')
+            && !$this->can('precintos.administrar');
+    }
+
     /**
      * A user with one or more Proveeduria roles must not inherit navigation
      * to unrelated modules merely because the operational roles are combined.

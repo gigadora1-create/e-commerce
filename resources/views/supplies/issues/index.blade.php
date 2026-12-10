@@ -10,7 +10,7 @@
             <div>
                 <h1 class="h3 mb-1">{{ $isAdmin ? 'Solicitudes de salida de proveeduria' : 'Mis solicitudes de proveeduria' }}</h1>
                 <p class="text-muted mb-0">
-                    {{ $isAdmin ? 'Administre alistamiento, retiro y cierre definitivo del stock reservado.' : 'Cree sus solicitudes y consulte el estado de sus requerimientos.' }}
+                    {{ $isAdmin ? 'Administre alistamiento, retiro y cierre definitivo del stock.' : 'Cree sus solicitudes y consulte el estado de sus requerimientos.' }}
                 </p>
             </div>
             <div class="d-flex flex-wrap gap-2">

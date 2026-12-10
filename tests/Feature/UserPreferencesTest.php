@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\SystemSetting;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Config;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -43,6 +44,46 @@ class UserPreferencesTest extends TestCase
         $this->assertSame('dark', $user->theme_mode);
         $this->assertFalse($user->two_factor_enabled);
         $this->assertFalse($user->requiresTwoFactorAuthentication());
+    }
+
+    public function test_regional_user_can_save_theme_from_json_request(): void
+    {
+        $user = User::factory()->create([
+            'regional' => 'CALI',
+            'theme_mode' => 'light',
+            'two_factor_enabled' => false,
+        ]);
+        $this->actingAs($user)
+            ->withSession(['two_factor_verified' => true])
+            ->putJson(route('preferences.update'), [
+                'theme_mode' => 'dark',
+                'two_factor_enabled' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('theme_mode', 'dark');
+
+        $this->assertSame('dark', $user->fresh()->theme_mode);
+    }
+
+    public function test_legacy_regional_theme_request_is_routed_to_preferences(): void
+    {
+        $user = User::factory()->create([
+            'regional' => 'CALI',
+            'theme_mode' => 'light',
+            'two_factor_enabled' => false,
+        ]);
+        $role = Role::findOrCreate('PREFERENCES_REGIONAL_LEGACY_TEST', 'web');
+        $role->syncPermissions([Permission::findOrCreate('precintos.salida_regional', 'web')]);
+        $user->syncRoles([$role]);
+
+        $this->actingAs($user)
+            ->withSession(['two_factor_verified' => true])
+            ->putJson(route('precintos.regional.receive.legacy'), [
+                'theme_mode' => 'dark',
+                'two_factor_enabled' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('theme_mode', 'dark');
     }
 
     public function test_super_admin_can_manage_another_users_preferences(): void

@@ -36,15 +36,22 @@ class RequireCustomerSelection
             return $next($request);
         }
 
+        if ($request->user()->isPrecintoRegionalOnly()) {
+            return $next($request);
+        }
+
         if ($routeName && Str::startsWith($routeName, [
             'permissions.',
             'roles.',
             'profiles.',
             'preferences.',
             'admin.',
+            'customers.',
             'role_permissions.',
             'warehouse.',
             'supplies.',
+            'physical.',
+            'precintos.',
         ])) {
             return $next($request);
         }

@@ -49,6 +49,16 @@ class SupplyPolicy
         return (int) $supplyRequest->requested_by_user_id === (int) $user->id;
     }
 
+    public function deleteRequest(User $user, SupplyRequest $supplyRequest): bool
+    {
+        return $user->isSuperAdmin()
+            && in_array($supplyRequest->status, [
+                SupplyRequest::STATUS_REQUESTED,
+                SupplyRequest::STATUS_PARTIAL,
+                SupplyRequest::STATUS_COMPLETE,
+            ], true);
+    }
+
     public function viewIssueDashboard(User $user): bool
     {
         return $user->can('supplies.request') || $user->can('supplies.admin');

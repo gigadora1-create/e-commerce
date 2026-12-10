@@ -164,7 +164,7 @@
                     <div class="analytics-card-header">
                         <div>
                             <h5 class="mb-1">Productos con mayor presion operativa</h5>
-                            <p class="text-muted mb-0">Suma de unidades entregadas y unidades aun reservadas.</p>
+                            <p class="text-muted mb-0">Suma de unidades entregadas y unidades en alistamiento.</p>
                         </div>
                     </div>
                     <div class="table-responsive">
@@ -174,7 +174,7 @@
                                     <th>Catalogo</th>
                                     <th>Producto</th>
                                     <th>Entregado</th>
-                                    <th>Reservado</th>
+                                    <th>En alistamiento</th>
                                     <th>Presion total</th>
                                 </tr>
                             </thead>

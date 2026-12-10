@@ -30,7 +30,7 @@
                             data-email="{{ $customer->email }}"
                             data-phone="{{ $customer->phone }}"
                             data-address="{{ $customer->address }}"
-                            data-is_warehouse_client="{{ $customer->is_warehouse_client ? 1 : 0 }}">
+                            data-customer_type="{{ $customer->customer_type ?: 'NO_APLICA' }}">
                             Editar
                         </button>
                         <button class="btn btn-danger btn-sm deleteBtn"
@@ -41,8 +41,10 @@
                     <td>{{ $customer->name }}</td>
                     <td>{{ $customer->email }}</td>
                     <td>
-                        @if($customer->is_warehouse_client)
+                        @if($customer->customer_type === 'BODEGAJE' || (!$customer->customer_type && $customer->is_warehouse_client))
                             <span class="badge bg-dark">Bodegaje</span>
+                        @elseif($customer->customer_type === 'NO_APLICA' || !$customer->customer_type)
+                            <span class="badge bg-secondary">No aplica</span>
                         @else
                             <span class="badge bg-primary">Normal</span>
                         @endif
@@ -87,10 +89,13 @@
                         <input type="text" name="address" id="create_address" class="form-control" placeholder="Dirección" required>
                         <div class="invalid-feedback"></div>
                     </div>
-                    <div class="form-check">
-                        <input type="hidden" name="is_warehouse_client" value="0">
-                        <input class="form-check-input" type="checkbox" name="is_warehouse_client" id="create_is_warehouse_client" value="1">
-                        <label class="form-check-label" for="create_is_warehouse_client">Cliente de bodegaje</label>
+                    <div class="mb-3">
+                        <label for="create_customer_type" class="form-label">Tipo de cliente</label>
+                        <select name="customer_type" id="create_customer_type" class="form-select">
+                            <option value="NO_APLICA" selected>No aplica</option>
+                            <option value="NORMAL">Normal</option>
+                            <option value="BODEGAJE">Bodegaje</option>
+                        </select>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -108,7 +113,6 @@
         <div class="modal-content">
             <form id="editForm">
                 @csrf
-                <input type="hidden" name="_method" value="PUT">
                 <input type="hidden" name="customer_id" id="edit_customer_id">
                 <div class="modal-header">
                     <h5 class="modal-title" id="editModalLabel">Editar Cliente</h5>
@@ -135,10 +139,13 @@
                         <input type="text" name="address" id="edit_address" class="form-control" required>
                         <div class="invalid-feedback"></div>
                     </div>
-                    <div class="form-check">
-                        <input type="hidden" name="is_warehouse_client" value="0">
-                        <input class="form-check-input" type="checkbox" name="is_warehouse_client" id="edit_is_warehouse_client" value="1">
-                        <label class="form-check-label" for="edit_is_warehouse_client">Cliente de bodegaje</label>
+                    <div class="mb-3">
+                        <label for="edit_customer_type" class="form-label">Tipo de cliente</label>
+                        <select name="customer_type" id="edit_customer_type" class="form-select">
+                            <option value="NO_APLICA">No aplica</option>
+                            <option value="NORMAL">Normal</option>
+                            <option value="BODEGAJE">Bodegaje</option>
+                        </select>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -251,7 +258,7 @@ $(document).ready(function(){
         $('#edit_email').val($(this).data('email'));
         $('#edit_phone').val($(this).data('phone'));
         $('#edit_address').val($(this).data('address'));
-        $('#edit_is_warehouse_client').prop('checked', Number($(this).data('is_warehouse_client')) === 1);
+        $('#edit_customer_type').val($(this).data('customer_type') || 'NO_APLICA');
         $('#editModal').modal('show');
     });
 
@@ -268,7 +275,7 @@ $(document).ready(function(){
         let customer_id = $('#edit_customer_id').val();
         $.ajax({
             url: "{{ route('customers.update', ['customer_id' => ':customer_id']) }}".replace(':customer_id', customer_id),
-            type: "POST",
+            type: "PUT",
             data: $(this).serialize(),
             headers: {
                 'X-CSRF-TOKEN': "{{ csrf_token() }}"
@@ -364,7 +371,7 @@ $(document).ready(function(){
         $('#createForm').removeClass('was-validated');
         $('#createForm .form-control').removeClass('is-invalid');
         $('#createForm .invalid-feedback').text('');
-        $('#create_is_warehouse_client').prop('checked', false);
+        $('#create_customer_type').val('NO_APLICA');
     });
 });
 </script>

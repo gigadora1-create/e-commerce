@@ -17,6 +17,9 @@
         $isSupplyAdminOnly = auth()->check() && method_exists(auth()->user(), 'isSupplyAdminOnly')
             ? auth()->user()->isSupplyAdminOnly()
             : false;
+        $isPrecintoRegionalOnly = auth()->check() && method_exists(auth()->user(), 'isPrecintoRegionalOnly')
+            ? auth()->user()->isPrecintoRegionalOnly()
+            : false;
     @endphp
 
     @if($isWarehouseOnly)
@@ -51,6 +54,13 @@
             <a class="nav-link d-flex flex-column align-items-center text-center" href="{{ route('supplies.issues.index') }}" aria-label="Proveeduria">
                 <i class="fas fa-clipboard-list"></i>
                 <span>Proveeduria</span>
+            </a>
+        </div>
+    @elseif($isPrecintoRegionalOnly)
+        <div class="nav-item">
+            <a class="nav-link d-flex flex-column align-items-center text-center" href="{{ route('precintos.regional') }}" aria-label="Precintos regionales">
+                <i class="fas fa-link"></i>
+                <span>Precintos regionales</span>
             </a>
         </div>
     @else
@@ -137,6 +147,31 @@
                     <i class="fas fa-warehouse"></i>
                     <span>Bodega</span>
                 </a>
+            </div>
+        @endif
+
+        @if(auth()->check() && (auth()->user()->isSuperAdmin() || auth()->user()->can('precintos.ver') || auth()->user()->can('precintos.salida_regional') || auth()->user()->can('precintos.administrar')))
+            <div class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle d-flex flex-column align-items-center text-center" href="#"
+                    id="precintosDropdown" role="button" data-toggle="dropdown" aria-haspopup="true"
+                    aria-expanded="false" aria-label="Precintos">
+                    <i class="fas fa-link"></i>
+                    <span>Precintos</span>
+                </a>
+                <div class="dropdown-menu" aria-labelledby="precintosDropdown">
+                    @if(auth()->user()->isSuperAdmin() || auth()->user()->can('precintos.ver') || auth()->user()->can('precintos.administrar'))
+                        <a class="dropdown-item" href="{{ route('precintos.index') }}"><i class="fas fa-cubes"></i> Stock</a>
+                        <a class="dropdown-item" href="{{ route('precintos.custody') }}"><i class="fas fa-shield-alt"></i> Inventario de bodega</a>
+                        <a class="dropdown-item" href="{{ route('precintos.purchases') }}"><i class="fas fa-shopping-cart"></i> Compras</a>
+                        <a class="dropdown-item" href="{{ route('precintos.movements') }}"><i class="fas fa-sign-out-alt"></i> Salidas</a>
+                        @if(auth()->user()->isSuperAdmin() || auth()->user()->can('precintos.administrar'))
+                            <a class="dropdown-item" href="{{ route('precintos.vehicles') }}"><i class="fas fa-car"></i> Placas y vehiculos</a>
+                        @endif
+                    @endif
+                    @if(auth()->user()->isSuperAdmin() || auth()->user()->can('precintos.ver') || auth()->user()->can('precintos.salida_regional') || auth()->user()->can('precintos.administrar'))
+                        <a class="dropdown-item" href="{{ route('precintos.regional') }}"><i class="fas fa-map-marker-alt"></i> Regionales</a>
+                    @endif
+                </div>
             </div>
         @endif
 

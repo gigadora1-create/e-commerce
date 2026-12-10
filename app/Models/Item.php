@@ -16,7 +16,27 @@ class Item extends Model
     protected $appends = ['image_url'];
 
     protected $fillable = [
-        'name', 'description', 'sku', 'barcode', 'ruta'
+        'name',
+        'description',
+        'sku',
+        'barcode',
+        'ruta',
+        'category',
+        'subcategory',
+        'brand',
+        'unit',
+        'cost',
+        'price',
+        'min_stock',
+        'is_active',
+        'supplier',
+    ];
+
+    protected $casts = [
+        'cost' => 'decimal:2',
+        'price' => 'decimal:2',
+        'min_stock' => 'integer',
+        'is_active' => 'boolean',
     ];
 
     // Relación existente con inventarios (mantenida)
@@ -68,6 +88,16 @@ class Item extends Model
     {
         return $this->hasMany(ItemLocation::class, 'item_id')
                     ->where('inventory_id', $inventoryId);
+    }
+
+    public function physicalStocks()
+    {
+        return $this->hasMany(PhysicalStock::class, 'item_id', 'item_id');
+    }
+
+    public function physicalMovements()
+    {
+        return $this->hasMany(PhysicalMovement::class, 'item_id', 'item_id');
     }
 
     public function getImageUrlAttribute(): string

@@ -7,6 +7,7 @@ return [
         'locations' => ['label' => 'Ubicaciones', 'icon' => 'fa-map-marker-alt'],
         'operations' => ['label' => 'Operaciones', 'icon' => 'fa-dolly'],
         'warehouse' => ['label' => 'Bodega y trazabilidad', 'icon' => 'fa-warehouse'],
+        'precintos' => ['label' => 'Precintos de seguridad', 'icon' => 'fa-link'],
         'supplies' => ['label' => 'Proveeduria', 'icon' => 'fa-clipboard-list'],
         'catalogs' => ['label' => 'Catalogos', 'icon' => 'fa-folder-open'],
         'communications' => ['label' => 'Comunicaciones', 'icon' => 'fa-comment-dots'],
@@ -35,6 +36,13 @@ return [
         'warehouse.view' => ['group' => 'warehouse', 'label' => 'Ver bodega y guias'],
         'warehouse.manage' => ['group' => 'warehouse', 'label' => 'Gestionar guias y ubicaciones de bodega'],
         'warehouse.export' => ['group' => 'warehouse', 'label' => 'Exportar reportes de bodega'],
+
+        'precintos.ver' => ['group' => 'precintos', 'label' => 'Consultar precintos, stock y movimientos'],
+        'precintos.registrar' => ['group' => 'precintos', 'label' => 'Registrar compras, salidas y soportes'],
+        'precintos.traslados' => ['group' => 'precintos', 'label' => 'Registrar traslados a regionales'],
+        'precintos.salida_regional' => ['group' => 'precintos', 'label' => 'Confirmar salida de precintos en regionales'],
+        'precintos.conteos' => ['group' => 'precintos', 'label' => 'Registrar conteos fisicos de precintos'],
+        'precintos.administrar' => ['group' => 'precintos', 'label' => 'Administrar catalogos y exportar precintos'],
 
         'supplies.admin' => ['group' => 'supplies', 'label' => 'Administrar catalogo y solicitudes de Proveeduria'],
         'supplies.request' => ['group' => 'supplies', 'label' => 'Crear y consultar solicitudes de Proveeduria'],

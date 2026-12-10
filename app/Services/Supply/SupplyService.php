@@ -102,6 +102,39 @@ class SupplyService
         });
     }
 
+    public function deleteRequest(SupplyRequest $supplyRequest): void
+    {
+        DB::transaction(function () use ($supplyRequest) {
+            $supplyRequest = SupplyRequest::query()->lockForUpdate()->findOrFail($supplyRequest->id);
+
+            foreach ($supplyRequest->items()->lockForUpdate()->get() as $item) {
+                $product = $item->product()->lockForUpdate()->firstOrFail();
+                $received = (int) $item->received_quantity;
+
+                if ($received > 0) {
+                    if ((int) $product->stock_on_hand < $received) {
+                        throw new \RuntimeException(
+                            "No se puede eliminar {$supplyRequest->request_number}: el stock recibido de {$product->catalog_number} ya fue utilizado."
+                        );
+                    }
+
+                    $product->stock_on_hand = (int) $product->stock_on_hand - $received;
+                    $product->save();
+                }
+
+                SupplyStockMovement::query()
+                    ->where('reference_type', SupplyRequest::class)
+                    ->where('reference_id', $supplyRequest->id)
+                    ->where('supply_product_id', $product->id)
+                    ->delete();
+            }
+
+            $supplyRequest->items()->delete();
+            $supplyRequest->reqCaseSync()->delete();
+            $supplyRequest->delete();
+        });
+    }
+
     private function updateProductStock($product, int $delta, $userId, SupplyRequest $supplyRequest): void
     {
         $product->stock_on_hand = max(((int) $product->stock_on_hand) + $delta, 0);

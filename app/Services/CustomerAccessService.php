@@ -101,14 +101,14 @@ class CustomerAccessService
     private function normalCustomers(Collection $customers): Collection
     {
         return $customers
-            ->filter(fn ($customer) => !(bool) $customer->is_warehouse_client)
+            ->filter(fn ($customer) => $customer->customer_type === Customer::TYPE_NORMAL)
             ->values();
     }
 
     private function warehouseCustomers(Collection $customers): Collection
     {
         return $customers
-            ->filter(fn ($customer) => (bool) $customer->is_warehouse_client)
+            ->filter(fn ($customer) => $customer->customer_type === Customer::TYPE_WAREHOUSE)
             ->values();
     }
 

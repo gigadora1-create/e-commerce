@@ -655,6 +655,39 @@
       color-scheme: light;
     }
 
+    /* SweetAlert2 shared visual language for every module. */
+    .swal2-popup {
+      border: 1px solid #d0d7de;
+      border-radius: .85rem;
+      color: #1f2937;
+      font-family: inherit;
+    }
+
+    .swal2-title,
+    .swal2-html-container {
+      color: #1f2937;
+    }
+
+    .swal2-confirm {
+      background-color: var(--corp-red) !important;
+      border-color: var(--corp-red) !important;
+    }
+
+    .swal2-confirm:hover,
+    .swal2-confirm:focus {
+      background-color: var(--corp-red-hover) !important;
+      border-color: var(--corp-red-hover) !important;
+    }
+
+    .swal2-cancel {
+      background-color: #6c757d !important;
+      color: #fff !important;
+    }
+
+    .dark-mode .swal2-popup {
+      color-scheme: dark;
+    }
+
     /* Footer en modo oscuro */
     .dark-mode .navbar,
     .dark-mode .footer {
@@ -965,6 +998,23 @@
   <!-- Otros scripts -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script>
+    // Use one themed SweetAlert instance so legacy Swal.fire calls behave consistently.
+    if (window.Swal) {
+      window.AppSwal = window.Swal.mixin({
+        heightAuto: false,
+        buttonsStyling: true,
+        reverseButtons: true,
+        customClass: {
+          popup: 'app-swal-popup',
+          title: 'app-swal-title',
+          htmlContainer: 'app-swal-content',
+          confirmButton: 'app-swal-confirm',
+          cancelButton: 'app-swal-cancel',
+        },
+      });
+      window.Swal = window.AppSwal;
+    }
+
     window.AppAlerts = {
       notify(alert) {
         if (!window.Swal || !alert) {
@@ -1238,12 +1288,15 @@
           const nextThemeMode = html.classList.contains('dark-mode') ? 'light' : 'dark';
           applyTheme(nextThemeMode);
 
-          try {
-            const response = await fetch(@json(route('preferences.update')), {
+            try {
+            // Use a relative URL so local hosts (localhost/127.0.0.1) keep the active session.
+            const response = await fetch('/preferences', {
               method: 'PUT',
+              credentials: 'same-origin',
               headers: {
                 'Accept': 'application/json',
                 'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content,
               },
               body: JSON.stringify({
@@ -1252,14 +1305,18 @@
               }),
             });
 
-            if (!response.ok) {
-              throw new Error('No se pudo guardar la preferencia.');
+              const responseData = await response.json().catch(() => ({}));
+              if (!response.ok) {
+                const validationMessage = responseData.errors
+                  ? Object.values(responseData.errors).flat().join(' ')
+                  : '';
+                throw new Error(validationMessage || responseData.message || `No se pudo guardar la preferencia (${response.status}).`);
             }
 
             savedThemeMode = nextThemeMode;
           } catch (error) {
             applyTheme(savedThemeMode);
-            window.Swal?.fire('No fue posible guardar el modo visual', 'Intenta nuevamente.', 'error');
+            window.Swal?.fire('No fue posible guardar el modo visual', error.message || 'Intenta nuevamente.', 'error');
           }
         });
       }

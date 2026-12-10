@@ -121,6 +121,10 @@ class TwoFactorAuthController extends Controller
 
     protected function redirectAfterAuthentication(Request $request)
     {
+        if ($request->user()?->isPrecintoRegionalOnly()) {
+            return redirect()->route('precintos.regional');
+        }
+
         if (!session()->has('selected_customers') || count(session('selected_customers', [])) === 0) {
             $customerAccess = app(CustomerAccessService::class);
             $allowedCustomers = $customerAccess->availableCustomers($request->user());

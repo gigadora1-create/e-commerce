@@ -343,4 +343,90 @@ class SupplyModuleTest extends TestCase
             ->assertOk()
             ->assertHeader('content-disposition');
     }
+
+    public function test_only_superadmin_can_delete_a_purchase_request_and_related_records(): void
+    {
+        Permission::findOrCreate('supplies.admin', 'web');
+        Role::findOrCreate('PROVEEDURIA_ADMIN', 'web')->syncPermissions(['supplies.admin']);
+        Role::findOrCreate('SUPERADMIN', 'web')->syncPermissions(['supplies.admin']);
+
+        $admin = User::factory()->create();
+        $admin->syncRoles(['PROVEEDURIA_ADMIN']);
+        $superAdmin = User::factory()->create();
+        $superAdmin->syncRoles(['SUPERADMIN']);
+        $product = SupplyProduct::query()->firstOrFail();
+        $product->update(['stock_on_hand' => 2, 'reserved_stock' => 0]);
+        $purchaseRequest = SupplyRequest::query()->create([
+            'request_number' => 'SOL-DELETE-TEST',
+            'requested_by_user_id' => $admin->id,
+            'status' => SupplyRequest::STATUS_REQUESTED,
+            'requested_at' => now(),
+        ]);
+        $item = $purchaseRequest->items()->create([
+            'supply_product_id' => $product->id,
+            'requested_quantity' => 2,
+            'received_quantity' => 2,
+            'missing_quantity' => 0,
+        ]);
+        $movement = SupplyStockMovement::query()->create([
+            'supply_product_id' => $product->id,
+            'user_id' => $admin->id,
+            'movement_type' => 'receipt_audit',
+            'quantity' => 2,
+            'stock_on_hand_after' => 2,
+            'reserved_stock_after' => 0,
+            'reference_type' => SupplyRequest::class,
+            'reference_id' => $purchaseRequest->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('supplies.requests.destroy', $purchaseRequest))
+            ->assertForbidden();
+
+        $this->actingAs($superAdmin)
+            ->delete(route('supplies.requests.destroy', $purchaseRequest))
+            ->assertRedirect(route('supplies.index', ['tab' => 'requests']));
+
+        $this->assertDatabaseMissing('supply_requests', ['id' => $purchaseRequest->id]);
+        $this->assertDatabaseMissing('supply_request_items', ['id' => $item->id]);
+        $this->assertDatabaseMissing('supply_stock_movements', ['id' => $movement->id]);
+        $this->assertSame(0, (int) $product->fresh()->stock_on_hand);
+    }
+
+    public function test_inventory_control_view_and_export_use_stock_movements(): void
+    {
+        Permission::findOrCreate('supplies.admin', 'web');
+        Role::findOrCreate('PROVEEDURIA_ADMIN', 'web')->syncPermissions(['supplies.admin']);
+
+        $admin = User::factory()->create();
+        $admin->syncRoles(['PROVEEDURIA_ADMIN']);
+        $product = SupplyProduct::query()->firstOrFail();
+        $product->update(['stock_on_hand' => 4, 'reserved_stock' => 0]);
+        SupplyStockMovement::query()->create([
+            'supply_product_id' => $product->id,
+            'user_id' => $admin->id,
+            'movement_type' => 'initial_catalog_import',
+            'quantity' => 4,
+            'stock_on_hand_after' => 4,
+            'reserved_stock_after' => 0,
+            'notes' => 'Movimiento de prueba',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('supplies.index', ['tab' => 'control']))
+            ->assertOk()
+            ->assertSee('Control de inventario')
+            ->assertSee($product->name);
+
+        $this->actingAs($admin)
+            ->get(route('supplies.inventory-control.export', [
+                'control_product_id' => $product->id,
+                'control_from' => now()->subDay()->format('Y-m-d'),
+                'control_to' => now()->format('Y-m-d'),
+            ]))
+            ->assertOk()
+            ->assertHeader('content-disposition');
+    }
 }

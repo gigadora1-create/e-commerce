@@ -28,10 +28,12 @@ class UserPreferenceController extends Controller
             'two_factor_enabled' => ['nullable', 'boolean'],
         ]);
 
-        $request->user()->update([
-            'theme_mode' => $validated['theme_mode'],
-            'two_factor_enabled' => $request->boolean('two_factor_enabled'),
-        ]);
+        $preferences = ['theme_mode' => $validated['theme_mode']];
+        if ($request->has('two_factor_enabled')) {
+            $preferences['two_factor_enabled'] = $request->boolean('two_factor_enabled');
+        }
+
+        $request->user()->update($preferences);
 
         if ($request->expectsJson()) {
             return response()->json([

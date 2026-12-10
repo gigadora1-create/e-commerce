@@ -15,6 +15,28 @@ class AuthorizeOperationalPermission
             return $next($request);
         }
 
+        if ($user->isPrecintoRegionalOnly()) {
+            $routeName = $request->route()?->getName();
+            $allowed = in_array($routeName, [
+                'logout',
+                'two-factor.send-code',
+                'two-factor.show-code-form',
+                'two-factor.verify-code',
+                'precintos.exits.store',
+                'precintos.groups.seals',
+                'precintos.support',
+                'precintos.support.download',
+                'precintos.acta.download',
+                'precintos.regional.receive',
+                'precintos.regional.receive.legacy',
+            ], true)
+                || $routeName === 'precintos.regional';
+
+            if (!$allowed) {
+                return redirect()->route('precintos.regional');
+            }
+        }
+
         $permission = $this->requiredPermission($request);
 
         if (!$permission || $user->can($permission)) {
@@ -32,6 +54,7 @@ class AuthorizeOperationalPermission
 
     private function requiredPermission(Request $request): ?string
     {
+        $user = $request->user();
         $path = trim($request->path(), '/');
         $method = $request->method();
 
@@ -77,6 +100,72 @@ class AuthorizeOperationalPermission
             }
 
             return $method === 'GET' ? 'inventories.view' : 'inventories.manage';
+        }
+
+        if (str_starts_with($path, 'inventario-fisico')) {
+            if (str_contains($path, 'importar') || str_contains($path, 'importaciones') || str_contains($path, 'plantilla')) {
+                return 'physical.import';
+            }
+
+            if (str_contains($path, 'exportar')) {
+                return 'physical.export';
+            }
+
+            if (str_contains($path, 'reconciliar')) {
+                return 'physical.manage';
+            }
+
+            return $method === 'GET' ? 'physical.view' : 'physical.manage';
+        }
+
+        if (str_starts_with($path, 'precintos')) {
+            if (str_contains($path, 'importar') || str_contains($path, 'importaciones') || str_contains($path, 'plantilla')) {
+                return 'precintos.importar';
+            }
+
+            if (str_contains($path, 'exportar')) {
+                return 'precintos.administrar';
+            }
+
+            if (str_contains($path, 'regionales') && $method === 'GET'
+                && $user?->can('precintos.salida_regional')
+                && !$user?->can('precintos.ver')) {
+                return 'precintos.salida_regional';
+            }
+
+
+            if (str_contains($path, 'regionales') && $method !== 'GET') {
+                return 'precintos.salida_regional';
+            }
+
+            if (str_contains($path, 'grupos')) {
+                if ($user?->can('precintos.administrar')) {
+                    return 'precintos.administrar';
+                }
+
+                return $user?->can('precintos.salida_regional') && !$user?->can('precintos.ver')
+                    ? 'precintos.salida_regional'
+                    : 'precintos.ver';
+            }
+
+            if (str_contains($path, 'compras') || str_contains($path, 'salidas') || str_contains($path, 'soportes')) {
+                if ($method !== 'GET'
+                    && (str_contains($path, 'salidas') || str_contains($path, 'soportes'))
+                    && $user?->can('precintos.administrar')) {
+                    return 'precintos.administrar';
+                }
+
+                if ($method !== 'GET'
+                    && (str_contains($path, 'salidas') || str_contains($path, 'soportes'))
+                    && $user?->can('precintos.salida_regional')
+                    && !$user?->can('precintos.registrar')) {
+                    return 'precintos.salida_regional';
+                }
+
+                return $method === 'GET' ? 'precintos.ver' : 'precintos.registrar';
+            }
+
+            return $method === 'GET' ? 'precintos.ver' : 'precintos.registrar';
         }
 
         if (str_starts_with($path, 'barcode')) {

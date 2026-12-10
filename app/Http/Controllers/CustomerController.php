@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class CustomerController extends Controller
 {
@@ -21,11 +22,12 @@ class CustomerController extends Controller
             'email' => 'required|email|max:255|unique:customers,email',
             'phone' => 'required|string|max:255',
             'address' => 'required|string|max:255',
-            'is_warehouse_client' => 'nullable|boolean',
+            'customer_type' => 'nullable|in:NORMAL,BODEGAJE,NO_APLICA',
         ]);
 
-        $data = $request->only(['name', 'email', 'phone', 'address']);
-        $data['is_warehouse_client'] = $request->boolean('is_warehouse_client');
+        $data = $request->only(['name', 'email', 'phone', 'address', 'customer_type']);
+        $data['customer_type'] = $data['customer_type'] ?: Customer::TYPE_NOT_APPLICABLE;
+        $data['is_warehouse_client'] = $data['customer_type'] === Customer::TYPE_WAREHOUSE;
         Customer::create($data);
 
         return response()->json(['success' => 'Cliente creado correctamente']);
@@ -40,14 +42,20 @@ class CustomerController extends Controller
                 'email' => 'required|email|max:255|unique:customers,email,' . $customer_id . ',customer_id',
                 'phone' => 'required|string|max:255',
                 'address' => 'required|string|max:255',
-                'is_warehouse_client' => 'nullable|boolean',
+                'customer_type' => 'nullable|in:NORMAL,BODEGAJE,NO_APLICA',
             ]);
 
-            $data = $request->only(['name', 'email', 'phone', 'address']);
-            $data['is_warehouse_client'] = $request->boolean('is_warehouse_client');
+            $data = $request->only(['name', 'email', 'phone', 'address', 'customer_type']);
+            $data['customer_type'] = $data['customer_type'] ?: Customer::TYPE_NOT_APPLICABLE;
+            $data['is_warehouse_client'] = $data['customer_type'] === Customer::TYPE_WAREHOUSE;
             $customer->update($data);
 
             return response()->json(['success' => 'Cliente actualizado correctamente']);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => 'Los datos del cliente no son validos.',
+                'errors' => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             Log::error("Error actualizando cliente: " . $e->getMessage());
             return response()->json(['error' => 'No se pudo actualizar el cliente: ' . $e->getMessage()], 500);
