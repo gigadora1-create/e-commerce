@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\City;
 use App\Models\Customer;
 use App\Models\Precinto;
+use App\Models\PrecintoDamageReport;
 use App\Models\PrecintoMovement;
 use App\Models\PrecintoPackage;
 use App\Models\PrecintoPurchaseGroup;
@@ -105,6 +106,27 @@ class PrecintoController extends Controller
         return view('precintos.custody', [
             'groups' => $stock->custody($filters, 10, 'groups_page'),
             'regionalMovements' => $stock->regionalTrace($regionalFilters, 10),
+            'damageReports' => PrecintoDamageReport::query()
+                ->with([
+                    'reporter:id,name',
+                    'precinto.purchaseGroup:id,type,code',
+                    'precinto.currentCity:city_id,city_name',
+                ])
+                ->when(!empty($filters['city_id']), fn ($query) => $query->whereHas(
+                    'precinto',
+                    fn ($seal) => $seal->where('current_city_id', $filters['city_id'])
+                ))
+                ->when(!empty($filters['search']), function ($query) use ($filters) {
+                    $term = trim($filters['search']);
+                    $like = '%' . $term . '%';
+                    $query->where(function ($subQuery) use ($term, $like) {
+                        $subQuery->where('serial', $term)
+                            ->orWhereHas('precinto.purchaseGroup', fn ($group) => $group->where('code', 'like', $like));
+                    });
+                })
+                ->latest('reported_at')
+                ->limit(100)
+                ->get(),
             'cities' => $this->cities(),
             'filters' => $filters,
             'canSeeAll' => $this->userCanSeeAll(),
@@ -147,15 +169,62 @@ class PrecintoController extends Controller
         $data = $request->validate([
             'serials' => ['required', 'string', 'max:200000'],
             'reason' => ['required', 'string', 'max:150'],
+            'type' => ['nullable', 'in:DANADO,PERDIDA'],
+            'document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx', 'max:10240'],
         ]);
 
+        $type = $data['type'] ?? PrecintoDamageReport::TYPE_DAMAGED;
+        $documentPath = null;
+        $documentName = null;
+
+        if ($request->hasFile('document')) {
+            $file = $request->file('document');
+            $documentName = $file->getClientOriginalName();
+            $documentPath = $file->store('precintos_bajas', 'public');
+        }
+
         try {
-            $count = $damage->report($data['serials'], $data['reason'], null, $request->user()->id);
+            $count = $damage->report(
+                $data['serials'],
+                $data['reason'],
+                null,
+                $request->user()->id,
+                $type,
+                $documentPath,
+                $documentName
+            );
         } catch (\InvalidArgumentException $exception) {
+            if ($documentPath) {
+                Storage::disk('public')->delete($documentPath);
+            }
+
             return back()->withInput()->withErrors(['serials' => $exception->getMessage()]);
         }
 
-        return back()->with('success', "Se dieron de baja {$count} precinto(s) por daño.");
+        if ($count === 0 && $documentPath) {
+            Storage::disk('public')->delete($documentPath);
+        }
+
+        $label = $type === PrecintoDamageReport::TYPE_LOST ? 'pérdida/hurto' : 'daño';
+        $message = "Se dieron de baja {$count} precinto(s) por {$label}.";
+        if ($documentPath && $count > 0) {
+            $message .= ' Documento de baja adjuntado.';
+        }
+
+        return back()->with('success', $message);
+    }
+
+    public function downloadDamageDocument(Request $request, PrecintoDamageReport $report)
+    {
+        abort_unless($this->userCanSeeAll(), 403);
+
+        $disk = Storage::disk('public');
+        abort_unless($report->document_path && $disk->exists($report->document_path), 404);
+
+        return $disk->download(
+            $report->document_path,
+            $report->document_name ?: basename($report->document_path)
+        );
     }
 
     public function downloadSupport(Request $request, PrecintoMovement $movement)

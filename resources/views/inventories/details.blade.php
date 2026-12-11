@@ -272,10 +272,11 @@
             <form id="exportForm" action="{{ route('inventory-details.export') }}" method="POST">
                 @csrf
                 <div class="modal-header">
-                    <h5 class="modal-title" id="exportModalLabel">Exportar Inventario</h5>
+                    <h5 class="modal-title" id="exportModalLabel">Exportar Historial de Ingresos</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
+                    <p class="small text-muted">Se exportará una fila por cada ingreso registrado, con los mismos datos que se muestran en el detalle de inventario.</p>
                     <div class="mb-3">
                         <label for="start_date" class="form-label">Fecha de Inicio:</label>
                         <input type="date" class="form-control" id="start_date" name="start_date">

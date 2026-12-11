@@ -9,8 +9,19 @@ use Illuminate\Support\Facades\DB;
 
 class PrecintoDamageService
 {
-    public function report(string $input, string $reason, ?string $notes, ?int $userId): int
-    {
+    public function report(
+        string $input,
+        string $reason,
+        ?string $notes,
+        ?int $userId,
+        string $type = PrecintoDamageReport::TYPE_DAMAGED,
+        ?string $documentPath = null,
+        ?string $documentName = null
+    ): int {
+        $type = strtoupper(trim($type)) === PrecintoDamageReport::TYPE_LOST
+            ? PrecintoDamageReport::TYPE_LOST
+            : PrecintoDamageReport::TYPE_DAMAGED;
+
         $serials = collect(preg_split('/[,;\r\n]+/u', trim($input), -1, PREG_SPLIT_NO_EMPTY))
             ->map(fn ($serial) => trim($serial))
             ->filter()
@@ -46,28 +57,38 @@ class PrecintoDamageService
             throw new \InvalidArgumentException('No se pueden dar de baja porque tienen una Salida completa: ' . $alreadyDelivered->implode(', '));
         }
 
-        return DB::transaction(function () use ($seals, $reason, $notes, $userId) {
+        return DB::transaction(function () use ($seals, $reason, $notes, $userId, $type, $documentPath, $documentName) {
             $count = 0;
+            $newStatus = $type === PrecintoDamageReport::TYPE_LOST
+                ? Precinto::STATUS_LOST
+                : Precinto::STATUS_DAMAGED;
+            $label = $type === PrecintoDamageReport::TYPE_LOST
+                ? 'Baja por pérdida/hurto: '
+                : 'Baja por daño: ';
+
             foreach ($seals as $seal) {
-                if ($seal->status === Precinto::STATUS_DAMAGED) {
+                if (in_array($seal->status, [Precinto::STATUS_DAMAGED, Precinto::STATUS_LOST], true)) {
                     continue;
                 }
 
                 PrecintoDamageReport::create([
                     'precinto_id' => $seal->id,
                     'serial' => $seal->serial,
+                    'type' => $type,
                     'reason' => $reason,
                     'notes' => $notes,
+                    'document_path' => $documentPath,
+                    'document_name' => $documentName,
                     'reported_by' => $userId,
                     'reported_at' => now(),
                 ]);
 
                 $seal->update([
-                    'status' => Precinto::STATUS_DAMAGED,
+                    'status' => $newStatus,
                     'storage_zone' => null,
                     'notes' => trim(implode(' | ', array_filter([
                         $seal->notes,
-                        'Baja por daño: ' . $reason,
+                        $label . $reason,
                         $notes,
                     ]))),
                 ]);

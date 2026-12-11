@@ -439,6 +439,10 @@ Route::prefix('precintos')->name('precintos.')->middleware('auth')->group(functi
         ->middleware('can:precintos.administrar')
         ->name('custody.damage');
 
+    Route::get('/custodia/bajas/{report}/documento', [PrecintoController::class, 'downloadDamageDocument'])
+        ->middleware('can:precintos.administrar')
+        ->name('custody.damage.document');
+
     Route::get('/compras', [PrecintoController::class, 'purchases'])
         ->middleware('can:precintos.ver')
         ->name('purchases');

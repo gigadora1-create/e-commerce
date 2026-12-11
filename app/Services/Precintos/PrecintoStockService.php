@@ -343,8 +343,15 @@ class PrecintoStockService
                 return $date . ' salida ' . ($movement->customer?->name ?: $movement->vehicle_plate ?: '-');
             })->implode(' | ');
             if ($damage) {
-                $history .= ($history !== '' ? ' | ' : '') . ($damage->reported_at?->format('d/m/Y H:i') ?: '-') . ' baja por daño: ' . $damage->reason;
+                $history .= ($history !== '' ? ' | ' : '') . ($damage->reported_at?->format('d/m/Y H:i') ?: '-') . ' baja por ' . ($damage->is_lost ? 'pérdida/hurto' : 'daño') . ': ' . $damage->reason;
             }
+
+            $sealStatus = $base->precinto?->status;
+            $downStatus = $damage
+                ? ($damage->is_lost ? 'Dado de baja por pérdida/hurto' : 'Dado de baja por daño')
+                : (in_array($sealStatus, [Precinto::STATUS_DAMAGED, Precinto::STATUS_LOST], true)
+                    ? $base->precinto->status_label
+                    : null);
 
             return (object) [
                 'precinto_id' => $base->precinto_id,
@@ -367,9 +374,7 @@ class PrecintoStockService
                 'acta_pdf_file_name' => ($exit ?: $transfer)?->acta_pdf_file_name,
                 'damage_report' => $damage,
                 'history' => $history,
-                'status' => $damage || $base->precinto?->status === Precinto::STATUS_DAMAGED
-                    ? 'Dado de baja por daño'
-                    : ($exit
+                'status' => $downStatus ?: ($exit
                     ? ($exit->support_returned ? 'Salida completa' : 'Falta documento')
                     : ($transfer?->regional_received_at ? 'Recibido en regional' : 'Pendiente de recibo')),
             ];
@@ -401,8 +406,8 @@ class PrecintoStockService
                 'acta_pdf_file_path' => null,
                 'acta_pdf_file_name' => null,
                 'damage_report' => $damage,
-                'history' => ($damage->reported_at?->format('d/m/Y H:i') ?: '-') . ' baja por daño: ' . $damage->reason,
-                'status' => 'Dado de baja por daño',
+                'history' => ($damage->reported_at?->format('d/m/Y H:i') ?: '-') . ' baja por ' . ($damage->is_lost ? 'pérdida/hurto' : 'daño') . ': ' . $damage->reason,
+                'status' => $damage->is_lost ? 'Dado de baja por pérdida/hurto' : 'Dado de baja por daño',
             ]);
         }
 

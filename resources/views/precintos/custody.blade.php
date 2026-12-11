@@ -26,7 +26,7 @@
             @if($canSeeAll)
                 @can('precintos.administrar')
                     <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#damageModal">
-                        <i class="fas fa-triangle-exclamation me-1"></i>Reportar daño
+                        <i class="fas fa-triangle-exclamation me-1"></i>Reportar baja
                     </button>
                 @endcan
                 <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#custodyExitModal">
@@ -102,13 +102,18 @@
                     <td>{{ $movement->origin_city?->city_name }}</td>
                     <td>{{ $movement->destination_city?->city_name }}</td>
                     <td>{{ $movement->customer?->name ?: ($movement->vehicle_plate ?: '-') }}</td>
-                    <td><span class="badge bg-{{ $movement->status === 'Salida completa' ? 'success' : ($movement->status === 'Falta documento' ? 'danger' : ($movement->status === 'Dado de baja por daño' ? 'danger' : 'warning')) }}">{{ $movement->status }}</span><small class="d-block text-muted mt-1">{{ $movement->history }}</small></td>
+                    <td><span class="badge bg-{{ $movement->status === 'Salida completa' ? 'success' : (str_starts_with($movement->status, 'Dado de baja') || $movement->status === 'Falta documento' ? 'danger' : 'warning') }}">{{ $movement->status }}</span><small class="d-block text-muted mt-1">{{ $movement->history }}</small></td>
                     <td>
                         @if(($movement->acta_pdf_file_path || $movement->acta_file_path) && $movement->acta_movement)
                             <a href="{{ route('precintos.acta.download', ['movement' => $movement->acta_movement]) }}" download="{{ $movement->acta_file_name ?: ($movement->acta_pdf_file_name ?: 'acta_entrega_precintos.docx') }}">Descargar acta</a>
                         @endif
                         @if($movement->support_file_path && $movement->exit)<a class="d-block" href="{{ route('precintos.support.download', $movement->exit) }}" target="_blank" rel="noopener">Ver soporte</a>@endif
-                        @if(!$movement->acta_pdf_file_path && !$movement->acta_file_path && !$movement->support_file_path)-@endif
+                        @if($movement->damage_report?->document_path)
+                            @can('precintos.administrar')
+                                <a class="d-block" href="{{ route('precintos.custody.damage.document', $movement->damage_report) }}" target="_blank" rel="noopener"><i class="fas fa-file-alt me-1"></i>Ver documento de baja</a>
+                            @endcan
+                        @endif
+                        @if(!$movement->acta_pdf_file_path && !$movement->acta_file_path && !$movement->support_file_path && !$movement->damage_report?->document_path)-@endif
                     </td>
                 </tr>
             @empty
@@ -117,6 +122,42 @@
             </tbody>
         </table></div></div>
         @if($regionalMovements->hasPages())<div class="card-footer">{{ $regionalMovements->links('vendor.pagination.bootstrap-4') }}</div>@endif
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <strong>Bajas de precintos (daño / pérdida)</strong>
+            <small class="text-muted">{{ number_format($damageReports->count()) }} registros</small>
+        </div>
+        <div class="card-body p-0"><div class="table-responsive"><table class="table table-bordered table-striped table-sm mb-0 align-middle">
+            <thead class="thead-dark"><tr><th>Fecha</th><th>Precinto</th><th>Empaque</th><th>Tipo</th><th>Motivo</th><th>Documento</th><th>Registrado por</th><th>Observaciones</th></tr></thead>
+            <tbody>
+            @forelse($damageReports as $report)
+                <tr>
+                    <td>{{ $report->reported_at?->format('d/m/Y H:i') ?: '-' }}</td>
+                    <td class="font-monospace">{{ $report->serial }}</td>
+                    <td class="font-monospace">{{ $report->precinto?->purchaseGroup?->code ?: '-' }}</td>
+                    <td><span class="badge bg-{{ $report->is_lost ? 'dark' : 'danger' }}">{{ $report->type_label }}</span></td>
+                    <td>{{ $report->reason }}</td>
+                    <td>
+                        @if($report->document_path)
+                            @can('precintos.administrar')
+                                <a href="{{ route('precintos.custody.damage.document', $report) }}" target="_blank" rel="noopener"><i class="fas fa-file-alt me-1"></i>{{ \Illuminate\Support\Str::limit($report->document_name ?: 'Documento de baja', 32) }}</a>
+                            @else
+                                <span><i class="fas fa-file-alt me-1"></i>{{ \Illuminate\Support\Str::limit($report->document_name ?: 'Documento de baja', 32) }}</span>
+                            @endcan
+                        @else
+                            -
+                        @endif
+                    </td>
+                    <td>{{ $report->reporter?->name ?: '-' }}</td>
+                    <td class="small">{{ $report->notes ?: '-' }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="8" class="text-center text-muted py-4">No hay bajas registradas.</td></tr>
+            @endforelse
+            </tbody>
+        </table></div></div>
     </div>
 </div>
 
@@ -175,6 +216,7 @@
                                 <option value="EN_REGIONAL">En regional</option>
                                 <option value="DESPACHADO">Despachado</option>
                                 <option value="DANADO">Dado de baja por daño</option>
+                                <option value="PERDIDO">Dado de baja por pérdida/hurto</option>
                             </select>
                         </div>
                         <div class="col-md-6 d-flex align-items-center">
@@ -197,7 +239,49 @@
 
 <div class="modal fade" id="groupDetailModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Precintos del empaque <span id="groupDetailLabel"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><div id="groupDetailList" class="list-group"></div></div></div></div></div>
 @can('precintos.administrar')
-<div class="modal fade" id="damageModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><div class="modal-content"><form method="POST" action="{{ route('precintos.custody.damage') }}">@csrf<div class="modal-header"><h5 class="modal-title"><i class="fas fa-triangle-exclamation me-2"></i>Dar de baja por daño</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><p class="small text-muted">Ingrese uno o varios precintos dañados. Sepárelos por coma, punto y coma o salto de línea.</p><label class="form-label" for="damageSerials">Precintos dañados</label><textarea name="serials" id="damageSerials" class="form-control font-monospace" rows="5" required></textarea><label class="form-label mt-3" for="damageReason">Motivo</label><input type="text" name="reason" id="damageReason" class="form-control" maxlength="150" required placeholder="Dañado en traslado, recepción o manipulación"></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-warning">Confirmar baja</button></div></form></div></div></div>
+<div class="modal fade precinto-modal" id="damageModal" tabindex="-1" aria-labelledby="damageModalTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ route('precintos.custody.damage') }}" enctype="multipart/form-data" id="damageForm">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title" id="damageModalTitle"><i class="fas fa-triangle-exclamation me-2"></i>Reportar baja de precintos</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">Seleccione el tipo de baja e ingrese uno o varios precintos. Sepárelos por coma, punto y coma o salto de línea.</p>
+                    <label class="form-label d-block">Tipo de baja <span class="text-danger">*</span></label>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="type" id="damageTypeDanado" value="DANADO" checked>
+                        <label class="form-check-label" for="damageTypeDanado">Daño</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="type" id="damageTypePerdida" value="PERDIDA">
+                        <label class="form-check-label" for="damageTypePerdida">Pérdida o hurto</label>
+                    </div>
+                    <label class="form-label mt-3" for="damageSerials" id="damageSerialsLabel">Precintos dañados</label>
+                    <textarea name="serials" id="damageSerials" class="form-control font-monospace" rows="5" required></textarea>
+                    <label class="form-label mt-3" for="damageReason">Motivo</label>
+                    <input type="text" name="reason" id="damageReason" class="form-control" maxlength="150" required placeholder="Dañado en traslado, recepción o manipulación">
+                    <div id="damageDocumentBlock" class="mt-3 d-none">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="attach_document" value="1" id="damageAttachDocument">
+                            <label class="form-check-label" for="damageAttachDocument">Adjuntar documento de baja (denuncia o soporte)</label>
+                        </div>
+                        <div id="damageDocumentField" class="mt-2 d-none">
+                            <input type="file" name="document" id="damageDocument" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx">
+                            <div class="form-text">PDF, imagen o Word. Máximo 10 MB.</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning" id="damageSubmit"><i class="fas fa-triangle-exclamation me-1"></i>Confirmar baja</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 <div class="modal fade" id="transferModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><div class="modal-content"><form method="POST" action="{{ route('precintos.custody.transfer') }}">@csrf<div class="modal-header"><h5 class="modal-title">Mover empaque(s) <span id="transferLabel"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><div id="transferGroupIds"></div><input type="hidden" name="origin_city_id" id="transferOrigin"><input type="hidden" name="date" value="{{ now()->toDateString() }}"><p class="small text-muted">Se trasladaran todos los precintos disponibles de los empaques seleccionados.</p><label class="form-label">Regional destino</label><select name="destination_city_id" class="form-select" required><option value="">Seleccione</option>@foreach($cities as $city)<option value="{{ $city->city_name }}">{{ $city->city_name }}</option>@endforeach</select><label class="form-label mt-3">Solicitante <span class="text-danger">*</span></label><input type="text" name="requester_name" class="form-control" maxlength="150" required placeholder="Nombre de quien solicita el traslado"><label class="form-label mt-3">Observaciones</label><textarea name="notes" class="form-control" rows="2"></textarea></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Confirmar traslado</button></div></form></div></div></div>
 @endcan
 @if($canSeeAll)
@@ -268,6 +352,49 @@ document.addEventListener('DOMContentLoaded', function () {
             if (onlyAvailable) onlyAvailable.checked = false;
             Array.from(exportGroup.options).forEach(option => { option.hidden = false; });
         });
+    }
+
+    const damageForm = document.getElementById('damageForm');
+    if (damageForm) {
+        const damageModal = document.getElementById('damageModal');
+        const typeInputs = damageForm.querySelectorAll('input[name="type"]');
+        const documentBlock = document.getElementById('damageDocumentBlock');
+        const attachDocument = document.getElementById('damageAttachDocument');
+        const documentField = document.getElementById('damageDocumentField');
+        const documentInput = document.getElementById('damageDocument');
+        const serialsLabel = document.getElementById('damageSerialsLabel');
+        const reasonInput = document.getElementById('damageReason');
+        const submitButton = document.getElementById('damageSubmit');
+
+        function refreshDamageType() {
+            const isLost = damageForm.querySelector('input[name="type"]:checked')?.value === 'PERDIDA';
+            documentBlock?.classList.toggle('d-none', !isLost);
+            if (serialsLabel) serialsLabel.textContent = isLost ? 'Precintos perdidos o hurtados' : 'Precintos dañados';
+            if (reasonInput) reasonInput.placeholder = isLost
+                ? 'Pérdida u hurto en traslado, bodega o entrega'
+                : 'Dañado en traslado, recepción o manipulación';
+            submitButton?.classList.toggle('btn-warning', !isLost);
+            submitButton?.classList.toggle('btn-danger', isLost);
+
+            if (!isLost) {
+                if (attachDocument) attachDocument.checked = false;
+                documentField?.classList.add('d-none');
+                if (documentInput) documentInput.value = '';
+            }
+        }
+
+        typeInputs.forEach(input => input.addEventListener('change', refreshDamageType));
+        attachDocument?.addEventListener('change', function () {
+            documentField?.classList.toggle('d-none', !attachDocument.checked);
+            if (!attachDocument.checked && documentInput) documentInput.value = '';
+        });
+        damageModal?.addEventListener('hidden.bs.modal', function () {
+            damageForm.reset();
+            const defaultType = damageForm.querySelector('input[name="type"][value="DANADO"]');
+            if (defaultType) defaultType.checked = true;
+            refreshDamageType();
+        });
+        refreshDamageType();
     }
 });
 </script>

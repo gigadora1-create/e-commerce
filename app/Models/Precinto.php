@@ -16,6 +16,7 @@ class Precinto extends Model
     public const STATUS_IN_REGIONAL = 'EN_REGIONAL';
     public const STATUS_DISPATCHED = 'DESPACHADO';
     public const STATUS_DAMAGED = 'DANADO';
+    public const STATUS_LOST = 'PERDIDO';
     public const ZONE_BLOCKS = 'BLOQUEOS';
     public const ZONE_REGIONAL = 'REGIONAL';
 
@@ -79,6 +80,7 @@ class Precinto extends Model
             self::STATUS_IN_REGIONAL => 'En regional',
             self::STATUS_DISPATCHED => 'Despachado',
             self::STATUS_DAMAGED => 'Dado de baja por daño',
+            self::STATUS_LOST => 'Dado de baja por pérdida/hurto',
             default => 'Disponible',
         };
     }

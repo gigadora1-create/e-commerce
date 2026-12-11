@@ -6,7 +6,7 @@ use App\Models\ItemLocation;
 use App\Models\Item;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
-use App\Exports\InventoryExport;
+use App\Exports\InventoryEntriesExport;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -247,8 +247,8 @@ class InventoryDetailController extends Controller
         $warehouse = $request->input('warehouse');
         $location = $request->input('location');
         return Excel::download(
-            new InventoryExport($startDate, $endDate, $product, $warehouse, $location, session('selected_customer')),
-            'inventario_detalle_' . now()->format('Y_m_d_His') . '.xlsx'
+            new InventoryEntriesExport($startDate, $endDate, $product, $warehouse, $location, session('selected_customer')),
+            'ingresos_inventario_detalle_' . now()->format('Y_m_d_His') . '.xlsx'
         );
     }
 

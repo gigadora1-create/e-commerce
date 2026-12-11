@@ -75,6 +75,20 @@ La comparacion contra el libro se muestra en el tablero y en el reporte de impor
 El unico valor que difiere en 1 unidad (`P_CORREA` en `BOGOTA`) corresponde al serial
 duplicado que el Excel cuenta dos veces y el modelo relacional cuenta una sola vez.
 
+## Bajas de precintos
+
+Desde `/precintos/custodia` (permiso `precintos.administrar`) se reportan bajas de uno o
+varios precintos:
+
+- **Daño**: mantiene el flujo actual; el precinto queda en estado `DANADO`.
+- **Pérdida o hurto**: el precinto queda en estado `PERDIDO`. Al elegir esta opción el
+  modal permite adjuntar el documento de baja (denuncia o soporte).
+- El documento se guarda en el disco `public` (carpeta `precintos_bajas`) y queda
+  disponible en la columna **Documento** de la tabla de bajas y en la columna
+  **Documento** de la trazabilidad regional.
+- Un precinto solo puede darse de baja una vez y sigue bloqueándose si su salida ya está
+  completa (`support_returned`).
+
 ## Permisos
 
 | Permiso | Uso |
@@ -102,7 +116,9 @@ Prefijo `/precintos`, nombres `precintos.*`:
 - `POST /soportes` carga del documento de soporte.
 - `GET /regionales` movimientos de la regional (ingresos, disponibles y salidas).
 - `GET /grupos/{group}/precintos` precintos disponibles dentro de un empaque.
-- `GET /exportar` CSV de stock.
+- `POST /custodia/danos` reporte de baja por daño o pérdida/hurto.
+- `GET /custodia/bajas/{report}/documento` descarga del documento de baja.
+- `GET /custodia/exportar` CSV de inventario por precinto.
 - `GET|POST /importar`, `GET /importaciones/{id}`, `GET /importaciones/{id}/errores`.
 
 ## Instalacion

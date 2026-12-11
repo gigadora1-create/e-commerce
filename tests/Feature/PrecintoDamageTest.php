@@ -33,8 +33,33 @@ class PrecintoDamageTest extends TestCase
         app(PrecintoDamageService::class)->report($serial, 'Prueba', null, null);
     }
 
-    public function test_exact_serial_is_checked_when_normalized_values_collide(): void
+    public function test_loss_sets_lost_status_and_stores_the_document(): void
     {
+        [$serial] = $this->createExit(false);
+
+        $count = app(PrecintoDamageService::class)->report(
+            $serial,
+            'Hurto en bodega',
+            'Denuncia 123',
+            null,
+            \App\Models\PrecintoDamageReport::TYPE_LOST,
+            'precintos_bajas/denuncia.pdf',
+            'denuncia.pdf'
+        );
+
+        $this->assertSame(1, $count);
+        $this->assertSame(Precinto::STATUS_LOST, Precinto::query()->where('serial', $serial)->value('status'));
+
+        $report = \App\Models\PrecintoDamageReport::query()->where('serial', $serial)->latest('id')->firstOrFail();
+        $this->assertSame(\App\Models\PrecintoDamageReport::TYPE_LOST, $report->type);
+        $this->assertTrue($report->is_lost);
+        $this->assertSame('Pérdida o hurto', $report->type_label);
+        $this->assertSame('precintos_bajas/denuncia.pdf', $report->document_path);
+        $this->assertSame('denuncia.pdf', $report->document_name);
+        $this->assertTrue($report->has_document);
+    }
+
+    public function test_exact_serial_is_checked_when_normalized_values_collide(): void    {
         $product = PrecintoProduct::create([
             'code' => 'P_COLISION_' . Str::upper(Str::random(6)),
             'description' => 'Precinto botella',

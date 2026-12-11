@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Artisan;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Imports\InventoryImport;
-use App\Exports\InventoryExport;
+use App\Exports\InventoryEntriesExport;
 use App\Exports\InventoryEntryTemplateExport;
 use App\Helpers\StringHelper;
 use App\Models\InventoryOutput;
@@ -1160,7 +1160,7 @@ public function searchItems(Request $request)
 public function export(Request $request)
 {
     return Excel::download(
-        new InventoryExport(
+        new InventoryEntriesExport(
             $request->input('start_date'),
             $request->input('end_date'),
             $request->input('product'),
@@ -1168,7 +1168,7 @@ public function export(Request $request)
             $request->input('location'),
             !empty(session('selected_customers', [])) ? session('selected_customers')[0] : session('selected_customer')
         ), 
-        'inventario_e-commerce_' . now()->format('Y_m_d_His') . '.xlsx'
+        'ingresos_inventario_e-commerce_' . now()->format('Y_m_d_His') . '.xlsx'
     );
 }
 
