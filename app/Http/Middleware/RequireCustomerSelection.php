@@ -23,14 +23,22 @@ class RequireCustomerSelection
         $routeName = $request->route()?->getName();
 
         if ($request->user()->isPrecintoAdminOnly()) {
-            if ($routeName && (Str::startsWith($routeName, 'precintos.') || in_array($routeName, [
-                'logout',
-                'two-factor.send-code',
-                'two-factor.show-code-form',
-                'two-factor.verify-code',
-                'preferences.edit',
-                'preferences.update',
-            ], true))) {
+            $canAccessCustomers = $routeName
+                && Str::startsWith($routeName, 'customers.')
+                && ($request->user()->can('customers.view') || $request->user()->can('customers.manage'));
+
+            if ($routeName && (
+                Str::startsWith($routeName, 'precintos.')
+                || $canAccessCustomers
+                || in_array($routeName, [
+                    'logout',
+                    'two-factor.send-code',
+                    'two-factor.show-code-form',
+                    'two-factor.verify-code',
+                    'preferences.edit',
+                    'preferences.update',
+                ], true)
+            )) {
                 return $next($request);
             }
 

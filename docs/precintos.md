@@ -62,9 +62,12 @@ Consecuencias:
 - Un usuario regional solo ve el tab **Regionales**. Su regional se toma de
   `users.regional` y el servidor fuerza ese origen; no puede registrar traslados a otra
   regional ni elegir un origen distinto.
-- El modal **Registrar salida** permite elegir producto, empaque y rol. Al seleccionar un
-  empaque se consultan sus precintos disponibles y se marcan los seriales individuales que
-  salen (tambien se pueden escanear o escribir por rango).
+- El modal **Registrar salida** permite elegir producto, empaque y rol. Cliente y
+  Placa / vehiculo funcionan como autocompletados: al escribir muestran en tiempo real las
+  coincidencias parciales (sin distinguir mayusculas ni tildes), se pueden elegir con clic
+  o teclado y tienen boton **Limpiar**. Al seleccionar un empaque se consultan sus
+  precintos disponibles y se marcan los seriales individuales que salen (tambien se pueden
+  escanear o escribir por rango).
 - **Cargar documento** abre un modal con archivo obligatorio. Se pueden seleccionar una o
   varias salidas para agruparlas bajo el mismo soporte, o marcar una sola para un documento
   por precinto.
@@ -102,7 +105,13 @@ varios precintos:
 | `precintos.administrar` | Exportar stock y administrar el modulo. |
 
 Los roles `ADMINISTRADOR`, `SUPERADMIN` y `SUPER_ADMIN` reciben todos los permisos. Los
-roles que ya tenian `inventories.view` reciben `precintos.ver`.
+roles que ya tenian `inventories.view` reciben `precintos.ver`. El rol `PRECINTOS_ADMIN`
+recibe los siete permisos del modulo y puede descargar la plantilla de vehiculos con
+`precintos.administrar` sin requerir `precintos.importar`. Si se le otorgan
+`customers.view` y `customers.manage`, tambien puede entrar a `/customers` y crear o
+editar clientes sin salir del contexto de Precintos. Para este rol los clientes nuevos
+siempre quedan con tipo `NO_APLICA`, no puede cambiar el tipo de un cliente existente y
+tampoco puede eliminarlos aunque tenga `customers.manage`.
 
 ## Rutas
 

@@ -1,12 +1,17 @@
 @extends('layouts.app')
 
 @section('contents')
+@php
+    $isPrecintoAdminOnly = $isPrecintoAdminOnly ?? (auth()->check() && method_exists(auth()->user(), 'isPrecintoAdminOnly') && auth()->user()->isPrecintoAdminOnly());
+@endphp
 <div class="container mt-4">
     <h2 class="text-center mb-4">Gestión de Clientes</h2>
 
-    <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#createModal">
-        Nuevo Cliente
-    </button>
+    @can('customers.manage')
+        <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#createModal">
+            Nuevo Cliente
+        </button>
+    @endcan
 
     <div class="table-responsive">
         <table class="table table-bordered table-striped" id="customersTable">
@@ -24,19 +29,23 @@
                 @foreach($customers as $customer)
                 <tr>
                     <td>
-                        <button class="btn btn-warning btn-sm editBtn"
-                            data-customer_id="{{ $customer->customer_id }}"
-                            data-name="{{ $customer->name }}"
-                            data-email="{{ $customer->email }}"
-                            data-phone="{{ $customer->phone }}"
-                            data-address="{{ $customer->address }}"
-                            data-customer_type="{{ $customer->customer_type ?: 'NO_APLICA' }}">
-                            Editar
-                        </button>
-                        <button class="btn btn-danger btn-sm deleteBtn"
-                            data-customer_id="{{ $customer->customer_id }}">
-                            Eliminar
-                        </button>
+                        @can('customers.manage')
+                            <button class="btn btn-warning btn-sm editBtn"
+                                data-customer_id="{{ $customer->customer_id }}"
+                                data-name="{{ $customer->name }}"
+                                data-email="{{ $customer->email }}"
+                                data-phone="{{ $customer->phone }}"
+                                data-address="{{ $customer->address }}"
+                                data-customer_type="{{ $customer->customer_type ?: 'NO_APLICA' }}">
+                                Editar
+                            </button>
+                            @unless($isPrecintoAdminOnly)
+                                <button class="btn btn-danger btn-sm deleteBtn"
+                                    data-customer_id="{{ $customer->customer_id }}">
+                                    Eliminar
+                                </button>
+                            @endunless
+                        @endcan
                     </td>
                     <td>{{ $customer->name }}</td>
                     <td>{{ $customer->email }}</td>
@@ -93,9 +102,14 @@
                         <label for="create_customer_type" class="form-label">Tipo de cliente</label>
                         <select name="customer_type" id="create_customer_type" class="form-select">
                             <option value="NO_APLICA" selected>No aplica</option>
-                            <option value="NORMAL">Normal</option>
-                            <option value="BODEGAJE">Bodegaje</option>
+                            @unless($isPrecintoAdminOnly)
+                                <option value="NORMAL">Normal</option>
+                                <option value="BODEGAJE">Bodegaje</option>
+                            @endunless
                         </select>
+                        @if($isPrecintoAdminOnly)
+                            <div class="form-text">El rol Precintos Admin solo puede crear clientes de tipo No aplica.</div>
+                        @endif
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -141,11 +155,14 @@
                     </div>
                     <div class="mb-3">
                         <label for="edit_customer_type" class="form-label">Tipo de cliente</label>
-                        <select name="customer_type" id="edit_customer_type" class="form-select">
+                        <select name="customer_type" id="edit_customer_type" class="form-select" @if($isPrecintoAdminOnly) disabled @endif>
                             <option value="NO_APLICA">No aplica</option>
                             <option value="NORMAL">Normal</option>
                             <option value="BODEGAJE">Bodegaje</option>
                         </select>
+                        @if($isPrecintoAdminOnly)
+                            <div class="form-text">El rol Precintos Admin no puede modificar el tipo de cliente.</div>
+                        @endif
                     </div>
                 </div>
                 <div class="modal-footer">

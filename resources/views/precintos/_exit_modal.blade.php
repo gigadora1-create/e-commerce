@@ -8,6 +8,22 @@
     #{{ $modalId }} .exit-group-seals .form-check { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem .35rem 1.75rem; border-radius: .35rem; }
     #{{ $modalId }} .exit-group-seals .form-check:hover { background: rgba(193, 18, 31, .08); }
     #{{ $modalId }} .exit-group-seals .form-check-input { margin-left: -1.25rem; }
+    #{{ $modalId }} .exit-combobox-results {
+        position: absolute;
+        z-index: 1056;
+        left: 0;
+        right: 0;
+        top: calc(100% + .15rem);
+        max-height: 240px;
+        overflow-y: auto;
+        background: var(--bs-body-bg, #fff);
+        border: 1px solid var(--bs-border-color, #dee2e6);
+        border-radius: .375rem;
+        box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .15);
+    }
+    #{{ $modalId }} .exit-combobox-results .list-group-item { border-left: 0; border-right: 0; cursor: pointer; }
+    #{{ $modalId }} .exit-combobox-results .list-group-item:first-child { border-top: 0; }
+    #{{ $modalId }} .exit-combobox-results .list-group-item:last-child { border-bottom: 0; }
 </style>
 <div class="modal fade precinto-modal" id="{{ $modalId }}" tabindex="-1" aria-labelledby="{{ $modalId }}Title" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered">
@@ -69,18 +85,28 @@
                             @endif
                         </div>
                         <div class="col-md-4 exit-client">
-                            <label class="form-label">Cliente</label>
-                            <select name="customer_id" class="form-select">
-                                <option value="">Seleccione</option>
-                                @foreach($exitCustomers as $customer)<option value="{{ $customer->customer_id }}">{{ $customer->name }}</option>@endforeach
-                            </select>
+                            <label class="form-label" for="{{ $modalId }}CustomerSearch">Cliente</label>
+                            <div class="exit-combobox position-relative">
+                                <div class="input-group input-group-sm">
+                                    <input type="text" class="form-control exit-client-search" id="{{ $modalId }}CustomerSearch" placeholder="Escribe para buscar cliente..." autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ $modalId }}CustomerResults">
+                                    <button type="button" class="btn btn-outline-secondary exit-client-clear" title="Limpiar cliente"><i class="fas fa-eraser me-1"></i>Limpiar</button>
+                                </div>
+                                <input type="hidden" name="customer_id" class="exit-client-value" value="{{ old('customer_id') }}">
+                                <div class="list-group exit-combobox-results d-none exit-client-results" id="{{ $modalId }}CustomerResults" role="listbox"></div>
+                                <div class="invalid-feedback exit-client-feedback d-none">Selecciona un cliente de la lista.</div>
+                            </div>
                         </div>
                         <div class="col-md-4 exit-plate d-none">
-                            <label class="form-label">Placa / vehiculo</label>
-                            <select name="vehicle_plate" class="form-select">
-                                <option value="">Seleccione</option>
-                                @foreach($exitVehicles as $vehicle)<option value="{{ $vehicle->plate }}">{{ $vehicle->plate }} - {{ $vehicle->driver ?: 'sin conductor' }}</option>@endforeach
-                            </select>
+                            <label class="form-label" for="{{ $modalId }}VehicleSearch">Placa / vehiculo</label>
+                            <div class="exit-combobox position-relative">
+                                <div class="input-group input-group-sm">
+                                    <input type="text" class="form-control exit-vehicle-search" id="{{ $modalId }}VehicleSearch" placeholder="Escribe para buscar placa o conductor..." autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ $modalId }}VehicleResults">
+                                    <button type="button" class="btn btn-outline-secondary exit-vehicle-clear" title="Limpiar placa"><i class="fas fa-eraser me-1"></i>Limpiar</button>
+                                </div>
+                                <input type="hidden" name="vehicle_plate" class="exit-vehicle-value" value="{{ old('vehicle_plate') }}">
+                                <div class="list-group exit-combobox-results d-none exit-vehicle-results" id="{{ $modalId }}VehicleResults" role="listbox"></div>
+                                <div class="invalid-feedback exit-vehicle-feedback d-none">Selecciona una placa de la lista.</div>
+                            </div>
                         </div>
 
                         <div class="col-12 d-none exit-group-seals-wrap">
@@ -151,10 +177,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const groupSearch = modal.querySelector('.exit-group-search');
     const client = modal.querySelector('.exit-client');
     const plate = modal.querySelector('.exit-plate');
+    const customerSearch = modal.querySelector('.exit-client-search');
+    const customerClear = modal.querySelector('.exit-client-clear');
+    const customerValue = modal.querySelector('.exit-client-value');
+    const customerResults = modal.querySelector('.exit-client-results');
+    const customerFeedback = modal.querySelector('.exit-client-feedback');
+    const vehicleSearch = modal.querySelector('.exit-vehicle-search');
+    const vehicleClear = modal.querySelector('.exit-vehicle-clear');
+    const vehicleValue = modal.querySelector('.exit-vehicle-value');
+    const vehicleResults = modal.querySelector('.exit-vehicle-results');
+    const vehicleFeedback = modal.querySelector('.exit-vehicle-feedback');
     const originSelect = modal.querySelector('.exit-origin');
     const originHidden = modal.querySelector('input[type="hidden"][name="origin_city_id"]');
-    const customer = modal.querySelector('[name="customer_id"]');
-    const vehicle = modal.querySelector('[name="vehicle_plate"]');
+    const customerOptions = @json($exitCustomers->map(fn ($customer) => ['value' => (string) $customer->customer_id, 'label' => $customer->name])->values());
+    const vehicleOptions = @json($exitVehicles->map(fn ($vehicle) => ['value' => $vehicle->plate, 'label' => $vehicle->plate . ' - ' . ($vehicle->driver ?: 'sin conductor')])->values());
     const barcode = modal.querySelector('.exit-barcode');
     const serials = modal.querySelector('.exit-serials');
     const sealsWrap = modal.querySelector('.exit-group-seals-wrap');
@@ -198,12 +234,207 @@ document.addEventListener('DOMContentLoaded', function () {
         trackedSerials = new Set();
     }
 
+    function normalizeSearchText(value) {
+        return (value || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    }
+
+    function createCombobox({ input, hidden, clearButton, results, feedback, options, emptyText }) {
+        const wrapper = input.closest('.exit-combobox');
+        let visibleOptions = [];
+        let activeIndex = -1;
+        let skipNextFocusRender = false;
+
+        function close() {
+            results.classList.add('d-none');
+            input.setAttribute('aria-expanded', 'false');
+            activeIndex = -1;
+        }
+
+        function clearInvalid() {
+            input.classList.remove('is-invalid');
+            feedback?.classList.add('d-none');
+        }
+
+        function setInvalid(message) {
+            input.classList.add('is-invalid');
+            if (feedback) {
+                if (message) feedback.textContent = message;
+                feedback.classList.remove('d-none');
+            }
+        }
+
+        function selectOption(option) {
+            if (!option) return;
+            hidden.value = option.value;
+            input.value = option.label;
+            clearInvalid();
+            close();
+        }
+
+        function updateActive(delta) {
+            const buttons = Array.from(results.querySelectorAll('.exit-combobox-option'));
+            if (!buttons.length) return;
+            if (activeIndex === -1) {
+                activeIndex = delta > 0 ? 0 : buttons.length - 1;
+            } else {
+                activeIndex = (activeIndex + delta + buttons.length) % buttons.length;
+            }
+            buttons.forEach((button, index) => {
+                const isActive = index === activeIndex;
+                button.classList.toggle('active', isActive);
+                button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+            buttons[activeIndex].scrollIntoView({ block: 'nearest' });
+        }
+
+        function render(term) {
+            results.innerHTML = '';
+            activeIndex = -1;
+            const normalizedTerm = normalizeSearchText(term);
+            const matches = normalizedTerm === ''
+                ? options
+                : options.filter(option => normalizeSearchText(option.label).includes(normalizedTerm)
+                    || normalizeSearchText(option.value).includes(normalizedTerm));
+            visibleOptions = matches.slice(0, 50);
+
+            if (!matches.length) {
+                const empty = document.createElement('div');
+                empty.className = 'list-group-item small text-muted';
+                empty.textContent = emptyText;
+                results.appendChild(empty);
+            } else {
+                visibleOptions.forEach((option) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'list-group-item list-group-item-action exit-combobox-option';
+                    button.setAttribute('role', 'option');
+                    if (option.value === hidden.value) button.classList.add('active');
+                    button.dataset.value = option.value;
+                    button.textContent = option.label;
+                    button.addEventListener('mousedown', event => event.preventDefault());
+                    button.addEventListener('click', () => selectOption(option));
+                    results.appendChild(button);
+                });
+
+                if (matches.length > visibleOptions.length) {
+                    const more = document.createElement('div');
+                    more.className = 'list-group-item small text-muted';
+                    more.textContent = `Mostrando ${visibleOptions.length} de ${matches.length} resultados. Escribe mas para filtrar.`;
+                    results.appendChild(more);
+                }
+            }
+
+            results.classList.remove('d-none');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function openCurrentResults() {
+            const selected = options.find(option => option.value === hidden.value);
+            if (selected && input.value === selected.label) {
+                render('');
+            } else {
+                render(input.value);
+            }
+        }
+
+        input.addEventListener('focus', () => {
+            if (skipNextFocusRender) return;
+            openCurrentResults();
+        });
+
+        input.addEventListener('click', () => {
+            if (results.classList.contains('d-none')) openCurrentResults();
+        });
+
+        input.addEventListener('input', () => {
+            hidden.value = '';
+            clearInvalid();
+            render(input.value);
+        });
+
+        input.addEventListener('blur', () => {
+            setTimeout(() => {
+                if (!results.contains(document.activeElement)) close();
+            }, 0);
+        });
+
+        input.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                if (results.classList.contains('d-none')) render(input.value);
+                else updateActive(1);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                if (results.classList.contains('d-none')) render(input.value);
+                else updateActive(-1);
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (!results.classList.contains('d-none')) {
+                    const buttons = results.querySelectorAll('.exit-combobox-option');
+                    if (activeIndex >= 0 && visibleOptions[activeIndex]) {
+                        selectOption(visibleOptions[activeIndex]);
+                    } else if (buttons.length > 0) {
+                        selectOption(visibleOptions[0]);
+                    }
+                }
+            } else if (event.key === 'Escape' && !results.classList.contains('d-none')) {
+                event.stopPropagation();
+                close();
+            }
+        });
+
+        clearButton?.addEventListener('click', () => {
+            input.value = '';
+            hidden.value = '';
+            clearInvalid();
+            close();
+            skipNextFocusRender = true;
+            input.focus();
+            skipNextFocusRender = false;
+        });
+
+        document.addEventListener('click', event => {
+            if (!wrapper.contains(event.target)) close();
+        });
+
+        if (hidden.value) {
+            const selected = options.find(option => option.value === hidden.value);
+            if (selected) input.value = selected.label;
+        }
+
+        return { close, setInvalid, clearInvalid };
+    }
+
+    const customerCombo = createCombobox({
+        input: customerSearch,
+        hidden: customerValue,
+        clearButton: customerClear,
+        results: customerResults,
+        feedback: customerFeedback,
+        options: customerOptions,
+        emptyText: 'No se encontraron clientes con ese texto.',
+    });
+
+    const vehicleCombo = createCombobox({
+        input: vehicleSearch,
+        hidden: vehicleValue,
+        clearButton: vehicleClear,
+        results: vehicleResults,
+        feedback: vehicleFeedback,
+        options: vehicleOptions,
+        emptyText: 'No se encontraron placas o conductores con ese texto.',
+    });
+
     function toggleRole() {
         const value = role.value;
         client.classList.toggle('d-none', value !== 'CLIENTE' && value !== 'PLACA');
         plate.classList.toggle('d-none', value !== 'PLACA');
-        customer.required = value === 'CLIENTE';
-        vehicle.required = value === 'PLACA';
+        customerSearch.required = value === 'CLIENTE';
+        vehicleSearch.required = value === 'PLACA';
+        customerCombo.close();
+        vehicleCombo.close();
+        customerCombo.clearInvalid();
+        vehicleCombo.clearInvalid();
     }
 
     function filterGroups() {
@@ -323,9 +554,21 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
-    form.addEventListener('submit', () => {
-        if (role.value !== 'CLIENTE') customer.required = false;
-        if (role.value !== 'PLACA') vehicle.required = false;
+    form.addEventListener('submit', event => {
+        let firstInvalid = null;
+        if (role.value === 'CLIENTE' && !customerValue.value) {
+            customerCombo.setInvalid('Selecciona un cliente de la lista.');
+            firstInvalid = firstInvalid || customerSearch;
+        }
+        if (role.value === 'PLACA' && !vehicleValue.value) {
+            vehicleCombo.setInvalid('Selecciona una placa de la lista.');
+            firstInvalid = firstInvalid || vehicleSearch;
+        }
+        if (firstInvalid) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            firstInvalid.focus();
+        }
     });
     toggleRole();
     filterGroups();

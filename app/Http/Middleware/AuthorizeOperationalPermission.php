@@ -17,8 +17,13 @@ class AuthorizeOperationalPermission
 
         if ($user->isPrecintoAdminOnly()) {
             $routeName = $request->route()?->getName();
+            $canAccessCustomers = $routeName
+                && str_starts_with($routeName, 'customers.')
+                && ($user->can('customers.view') || $user->can('customers.manage'));
+
             $allowed = $routeName && (
                 str_starts_with($routeName, 'precintos.')
+                || $canAccessCustomers
                 || in_array($routeName, [
                     'logout',
                     'two-factor.send-code',
@@ -146,6 +151,10 @@ class AuthorizeOperationalPermission
         }
 
         if (str_starts_with($path, 'precintos')) {
+            if (str_starts_with($path, 'precintos/vehiculos')) {
+                return 'precintos.administrar';
+            }
+
             if (str_contains($path, 'importar') || str_contains($path, 'importaciones') || str_contains($path, 'plantilla')) {
                 return 'precintos.importar';
             }
