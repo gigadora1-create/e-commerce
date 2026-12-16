@@ -17,7 +17,7 @@
         <div class="d-flex flex-wrap gap-2">
             @can('precintos.ver')
                 <a href="{{ route('precintos.custody.manual') }}" class="btn btn-outline-light">
-                    <i class="fas fa-file-pdf me-1"></i>Control precintos
+                    <i class="fas fa-file-pdf me-1"></i>Planilla conductores
                 </a>
                 <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#inventoryExportModal">
                     <i class="fas fa-file-csv me-1"></i>Exportar inventario

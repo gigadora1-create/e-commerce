@@ -59,6 +59,22 @@ class PrecintoPagesTest extends TestCase
             ->assertSee("fetch('/preferences'", false);
     }
 
+    public function test_precinto_admin_can_download_driver_sheet(): void
+    {
+        $user = User::factory()->create(['two_factor_enabled' => false]);
+        $role = Role::findOrCreate('PRECINTOS_ADMIN', 'web');
+        $role->givePermissionTo(Permission::findOrCreate('precintos.ver', 'web'));
+        $user->syncRoles([$role]);
+        $this->actingAs($user->fresh())->withSession(['two_factor_verified' => true]);
+
+        $this->get(route('precintos.custody'))->assertOk()->assertSee('Planilla conductores');
+        $response = $this->get(route('precintos.custody.manual'))
+            ->assertOk()
+            ->assertDownload('planilla-conductores.pdf')
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame('%PDF-', file_get_contents($response->getFile()->getPathname(), false, null, 0, 5));
+    }
+
     public function test_filter_pages_offer_a_clear_button(): void
     {
         $user = User::factory()->create(['two_factor_enabled' => false]);

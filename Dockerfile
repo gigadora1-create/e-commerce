@@ -68,7 +68,8 @@ COPY --from=assets /app/public/build /var/www/html/public/build
 COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/entrypoint.sh /usr/local/bin/app-entrypoint
 
-RUN chmod +x /usr/local/bin/app-entrypoint \
+RUN test "$(head -c 5 /var/www/html/resources/documents/planilla-conductores.pdf)" = "%PDF-" \
+    && chmod +x /usr/local/bin/app-entrypoint \
     && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
 ENTRYPOINT ["app-entrypoint"]

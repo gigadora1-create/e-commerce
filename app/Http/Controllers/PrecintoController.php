@@ -141,23 +141,12 @@ class PrecintoController extends Controller
         ]);
     }
 
-    public function downloadCustodyManualLegacy()
-    {
-        $path = public_path('images/CONTROL Y ASIGNACIÓN DE PRECINTOS V2.pdf');
-        abort_unless(is_file($path), 404, 'El manual de control no está disponible.');
-
-        return response()->download($path, 'control_asignacion_precintos_v2.pdf', [
-            'Content-Type' => 'application/pdf',
-        ]);
-    }
-
     public function downloadCustodyManual()
     {
-        $matches = glob(public_path('images/CONTROL Y ASIGN* V2.pdf')) ?: [];
-        $path = $matches[0] ?? null;
-        abort_unless($path && is_file($path), 404, 'El documento de control no está disponible.');
+        $path = resource_path('documents/planilla-conductores.pdf');
+        abort_unless(is_readable($path), 404, 'La planilla de conductores no está disponible.');
 
-        return response()->download($path, 'control_asignacion_precintos_v2.pdf', [
+        return response()->download($path, 'planilla-conductores.pdf', [
             'Content-Type' => 'application/pdf',
         ]);
     }
