@@ -64,6 +64,7 @@
             </a>
         </div>
     @else
+        @unless(session()->has('masivos'))
         @can('dashboard.view')
             <div class="nav-item">
                 <a class="nav-link d-flex flex-column align-items-center text-center" href="{{ route('dashboard') }}" aria-label="Inicio">
@@ -150,6 +151,7 @@
             </div>
         @endif
 
+        @endunless
         @if(auth()->check() && (auth()->user()->isSuperAdmin() || auth()->user()->can('precintos.ver') || auth()->user()->can('precintos.salida_regional') || auth()->user()->can('precintos.administrar')))
             <div class="nav-item dropdown">
                 <a class="nav-link dropdown-toggle d-flex flex-column align-items-center text-center" href="#"
@@ -175,6 +177,7 @@
             </div>
         @endif
 
+        @unless(session()->has('masivos'))
         @can('barcode.view')
             <div class="nav-item">
                 <a class="nav-link d-flex flex-column align-items-center text-center"
@@ -232,6 +235,7 @@
                 </div>
             </div>
         @endif
+        @endunless
     @endif
 
     @if(auth()->check())

@@ -121,6 +121,10 @@ class TwoFactorAuthController extends Controller
 
     protected function redirectAfterAuthentication(Request $request)
     {
+        if ($request->session()->has('masivos')) {
+            return redirect()->route($request->user()->isPrecintoRegionalOnly() ? 'precintos.regional' : 'precintos.index');
+        }
+
         if ($request->user()?->isPrecintoAdminOnly()) {
             return redirect()->route('precintos.index');
         }

@@ -33,6 +33,15 @@ use App\Http\Controllers\PrecintoController;
 use App\Http\Controllers\PrecintoVehicleController;
 
 Route::redirect('/', '/login');
+Route::post('sso/masivos', \App\Http\Controllers\MasivosLoginController::class)
+    ->withoutMiddleware([
+        \App\Http\Middleware\VerifyCsrfToken::class,
+        \App\Http\Middleware\Ensure2FA::class,
+        \App\Http\Middleware\RestrictWarehouseOnlyAccess::class,
+        \App\Http\Middleware\RestrictSupplyRequesterOnlyAccess::class,
+        \App\Http\Middleware\RequireCustomerSelection::class,
+        \App\Http\Middleware\AuthorizeOperationalPermission::class,
+    ])->middleware('throttle:60,1')->name('masivos.login');
 Route::get('/favicon.ico', static fn () => response()->noContent());
 
 
